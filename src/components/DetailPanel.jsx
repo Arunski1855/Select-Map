@@ -724,32 +724,37 @@ function DetailPanel({ program: initialProgram, mtZionPrograms, sport, isOpen, o
       </div>
 
       <div className="detail-panel-profile">
+        <div className="detail-panel-profile-top">
+          <div className="detail-panel-eyebrow">{sport === 'football' ? 'Select Football' : 'Select Basketball'}</div>
+          <button className="detail-panel-close" onClick={onClose}>
+            <svg width="12" height="12" viewBox="0 0 14 14" fill="none">
+              <path d="M1 1l12 12M13 1L1 13" stroke="currentColor" strokeWidth="1.5" strokeLinecap="square"/>
+            </svg>
+          </button>
+        </div>
+        <h2 className="detail-panel-name">{program.name}</h2>
+        <p className="detail-panel-location">{program.city}, {program.state}</p>
+        <div className="detail-badges-row">
+          <span className="detail-region-badge" style={{ background: regionColor }}>{program.region}</span>
+          {program.level && (
+            <span className="detail-level-badge" style={{ background: levelColor || '#333' }}>{program.level}</span>
+          )}
+          {program.gender && program.gender !== 'Boys' && (
+            <span className="detail-gender-badge">{program.gender}</span>
+          )}
+          {program.teamType && (
+            <span className="detail-gender-badge" style={{ background: '#1a5c2e' }}>{program.teamType}</span>
+          )}
+          {(program.onboarding2027 || program.onboarding2026) && (
+            <span className="detail-onboarding-badge">{program.onboarding2027 ? '2027' : '2026'}</span>
+          )}
+          {isUserAllowed && isContractExpiring && (
+            <span className="detail-expiring-badge">Expiring {expiringYear}</span>
+          )}
+        </div>
         <div className="detail-panel-logo">
           <img src={program.logo} alt={program.name} />
         </div>
-        <div className="detail-panel-title">
-          <h2>{program.name}</h2>
-          <p>{program.city}, {program.state}</p>
-          <div className="detail-badges-row">
-            <span className="detail-region-badge" style={{ background: regionColor }}>{program.region}</span>
-            {program.level && (
-              <span className="detail-level-badge" style={{ background: levelColor || '#333' }}>{program.level}</span>
-            )}
-            {program.gender && program.gender !== 'Boys' && (
-              <span className="detail-gender-badge">{program.gender}</span>
-            )}
-            {program.teamType && (
-              <span className="detail-gender-badge" style={{ background: '#1a5c2e' }}>{program.teamType}</span>
-            )}
-            {program.onboarding2026 && (
-              <span className="detail-onboarding-badge">2026</span>
-            )}
-            {isUserAllowed && isContractExpiring && (
-              <span className="detail-expiring-badge">Expiring {expiringYear}</span>
-            )}
-          </div>
-        </div>
-        <button className="detail-panel-close" onClick={onClose}>&times;</button>
       </div>
 
       {hasMtZionToggle && (
@@ -848,7 +853,12 @@ function DetailPanel({ program: initialProgram, mtZionPrograms, sport, isOpen, o
                   adiCustom Uniform
                 </a>
               )}
-              {program.brandGuide && (
+              {program.brandGuideUrl && (
+                <a href={program.brandGuideUrl} target="_blank" rel="noopener noreferrer" className="detail-link-btn detail-link-brand">
+                  Brand Guidelines
+                </a>
+              )}
+              {!program.brandGuideUrl && program.brandGuide && (
                 <a href={program.brandGuide} download={program.brandGuideName || 'brand-guidelines.pdf'} className="detail-link-btn detail-link-brand">
                   Brand Guidelines
                 </a>
@@ -889,33 +899,6 @@ function DetailPanel({ program: initialProgram, mtZionPrograms, sport, isOpen, o
                 <p className="detail-prospects-text">{program.topProspects}</p>
               </div>
             )}
-
-            <div className="detail-actions">
-              {isUserAllowed && (
-                <>
-                  <button className="detail-edit-btn" onClick={() => onEdit(program)}>Edit Program</button>
-                  <button className="detail-delete-btn" onClick={() => onDelete(program.id)}>Remove</button>
-                </>
-              )}
-              <button className="detail-export-btn" onClick={handleExportProgramPDF}>
-                <svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ marginRight: '4px', verticalAlign: 'middle' }}>
-                  <path d="M4 2h8l4 4v12a1 1 0 01-1 1H4a1 1 0 01-1-1V3a1 1 0 011-1z"/>
-                  <polyline points="12,2 12,6 16,6"/>
-                </svg>
-                Team Report
-              </button>
-              {/* Program Card - restricted to dashiell.sperling@gmail.com during development */}
-              {user?.email === 'dashiell.sperling@gmail.com' && (
-                <button className="detail-export-btn" onClick={() => setShowProgramCard(true)} style={{ background: 'var(--adi-magenta)', color: 'white' }}>
-                  <svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ marginRight: '4px', verticalAlign: 'middle' }}>
-                    <rect x="3" y="3" width="14" height="14" rx="0"/>
-                    <line x1="8" y1="3" x2="8" y2="17"/>
-                    <line x1="3" y1="8" x2="17" y2="8"/>
-                  </svg>
-                  Program Card
-                </button>
-              )}
-            </div>
           </div>
         )}
 
@@ -1534,6 +1517,33 @@ function DetailPanel({ program: initialProgram, mtZionPrograms, sport, isOpen, o
               </div>
             )}
           </div>
+        )}
+      </div>
+
+      {/* Sticky actions bar — always visible at panel bottom */}
+      <div className="detail-actions">
+        {isUserAllowed && (
+          <>
+            <button className="detail-edit-btn" onClick={() => onEdit(program)}>Edit</button>
+            <button className="detail-delete-btn" onClick={() => onDelete(program.id)}>Remove</button>
+          </>
+        )}
+        <button className="detail-export-btn" onClick={handleExportProgramPDF}>
+          <svg width="13" height="13" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M4 2h8l4 4v12a1 1 0 01-1 1H4a1 1 0 01-1-1V3a1 1 0 011-1z"/>
+            <polyline points="12,2 12,6 16,6"/>
+          </svg>
+          Report
+        </button>
+        {user?.email === 'dashiell.sperling@gmail.com' && (
+          <button className="detail-export-btn detail-card-btn" onClick={() => setShowProgramCard(true)}>
+            <svg width="13" height="13" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="3" y="3" width="14" height="14" rx="0"/>
+              <line x1="8" y1="3" x2="8" y2="17"/>
+              <line x1="3" y1="8" x2="17" y2="8"/>
+            </svg>
+            Card
+          </button>
         )}
       </div>
 
