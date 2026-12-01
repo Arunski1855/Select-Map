@@ -895,33 +895,6 @@ function DetailPanel({ program: initialProgram, mtZionPrograms, sport, isOpen, o
                 <p className="detail-prospects-text">{program.topProspects}</p>
               </div>
             )}
-
-            <div className="detail-actions">
-              {isUserAllowed && (
-                <>
-                  <button className="detail-edit-btn" onClick={() => onEdit(program)}>Edit Program</button>
-                  <button className="detail-delete-btn" onClick={() => onDelete(program.id)}>Remove</button>
-                </>
-              )}
-              <button className="detail-export-btn" onClick={handleExportProgramPDF}>
-                <svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ marginRight: '4px', verticalAlign: 'middle' }}>
-                  <path d="M4 2h8l4 4v12a1 1 0 01-1 1H4a1 1 0 01-1-1V3a1 1 0 011-1z"/>
-                  <polyline points="12,2 12,6 16,6"/>
-                </svg>
-                Team Report
-              </button>
-              {/* Program Card - restricted to dashiell.sperling@gmail.com during development */}
-              {user?.email === 'dashiell.sperling@gmail.com' && (
-                <button className="detail-export-btn" onClick={() => setShowProgramCard(true)} style={{ background: 'var(--adi-magenta)', color: 'white' }}>
-                  <svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ marginRight: '4px', verticalAlign: 'middle' }}>
-                    <rect x="3" y="3" width="14" height="14" rx="0"/>
-                    <line x1="8" y1="3" x2="8" y2="17"/>
-                    <line x1="3" y1="8" x2="17" y2="8"/>
-                  </svg>
-                  Program Card
-                </button>
-              )}
-            </div>
           </div>
         )}
 
@@ -1540,6 +1513,33 @@ function DetailPanel({ program: initialProgram, mtZionPrograms, sport, isOpen, o
               </div>
             )}
           </div>
+        )}
+      </div>
+
+      {/* Sticky actions bar — always visible at panel bottom */}
+      <div className="detail-actions">
+        {isUserAllowed && (
+          <>
+            <button className="detail-edit-btn" onClick={() => onEdit(program)}>Edit</button>
+            <button className="detail-delete-btn" onClick={() => onDelete(program.id)}>Remove</button>
+          </>
+        )}
+        <button className="detail-export-btn" onClick={handleExportProgramPDF}>
+          <svg width="13" height="13" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M4 2h8l4 4v12a1 1 0 01-1 1H4a1 1 0 01-1-1V3a1 1 0 011-1z"/>
+            <polyline points="12,2 12,6 16,6"/>
+          </svg>
+          Report
+        </button>
+        {user?.email === 'dashiell.sperling@gmail.com' && (
+          <button className="detail-export-btn detail-card-btn" onClick={() => setShowProgramCard(true)}>
+            <svg width="13" height="13" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="3" y="3" width="14" height="14" rx="0"/>
+              <line x1="8" y1="3" x2="8" y2="17"/>
+              <line x1="3" y1="8" x2="17" y2="8"/>
+            </svg>
+            Card
+          </button>
         )}
       </div>
 
