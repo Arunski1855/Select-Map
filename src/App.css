@@ -3354,21 +3354,16 @@ textarea {
   background: transparent;
   border: none;
   color: rgba(255, 255, 255, 0.45);
-  font-size: 1.4rem;
-  font-weight: 300;
-  line-height: 1;
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
   transition: color var(--transition-fast);
   flex-shrink: 0;
-  margin-left: auto;
   position: relative;
-  z-index: 1;
-  align-self: flex-start;
+  z-index: 2;
 }
 
 .detail-panel-close:hover {
@@ -3395,13 +3390,13 @@ textarea {
 
 .detail-panel-profile {
   display: flex;
-  align-items: flex-start;
-  gap: 14px;
-  padding: 16px 16px 18px;
+  flex-direction: column;
+  padding: 14px 16px 0;
   border-bottom: none;
   position: relative;
   background: var(--adi-black);
-  overflow: hidden;
+  overflow: visible;
+  z-index: 1;
 }
 
 /* Backdrop texture for detail panel header */
@@ -3418,27 +3413,12 @@ textarea {
 
 /* Handle is now a separate element .detail-panel-handle */
 
-.detail-panel-logo {
-  width: 64px;
-  height: 64px;
-  border-radius: 0;
-  overflow: hidden;
-  background: var(--adi-white);
-  border: none;
-  flex-shrink: 0;
-  position: relative;
-  z-index: 1;
-}
-
-.detail-panel-logo img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.detail-panel-title {
-  flex: 1;
-  min-width: 0;
+/* Top row: eyebrow + close button */
+.detail-panel-profile-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
   position: relative;
   z-index: 1;
 }
@@ -3451,33 +3431,55 @@ textarea {
   text-transform: uppercase;
   letter-spacing: 0.18em;
   color: var(--adi-magenta);
-  margin-bottom: 2px;
   position: relative;
   z-index: 1;
 }
 
-.detail-panel-title h2 {
+.detail-panel-name {
   font-family: var(--font-heading-compressed);
-  margin: 0;
-  font-size: 1.35rem;
+  margin: 0 0 2px;
+  font-size: 1.5rem;
   font-weight: 700;
   font-style: italic;
   color: var(--adi-white);
   text-transform: uppercase;
   letter-spacing: var(--letter-spacing-brand);
-  line-height: 1.05;
+  line-height: 1.0;
   position: relative;
   z-index: 1;
 }
 
-.detail-panel-title p {
+.detail-panel-location {
   font-family: var(--font-body);
-  margin: 3px 0 0;
+  margin: 0 0 10px;
   font-size: 0.75rem;
   color: rgba(255, 255, 255, 0.5);
   position: relative;
   z-index: 1;
   letter-spacing: 0.04em;
+}
+
+/* Hanging seal logo — bleeds into dark content area below */
+.detail-panel-logo {
+  width: 80px;
+  height: 80px;
+  border-radius: 0;
+  overflow: hidden;
+  background: var(--adi-white);
+  border: 2px solid rgba(255,255,255,0.15);
+  flex-shrink: 0;
+  align-self: center;
+  position: relative;
+  z-index: 3;
+  margin-top: 10px;
+  margin-bottom: -40px;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.6);
+}
+
+.detail-panel-logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 /* Mt. Zion Prep/National toggle */
@@ -3517,9 +3519,10 @@ textarea {
 
 .detail-panel-tabs {
   display: flex;
-  border-bottom: 1px solid var(--border-color);
+  border-bottom: 1px solid rgba(255,255,255,0.08);
   flex-shrink: 0;
-  background: var(--bg-primary);
+  background: #0d0d0d;
+  padding-top: 48px; /* clear the hanging logo */
 }
 
 .detail-tab {
@@ -3529,7 +3532,7 @@ textarea {
   background: none;
   border: none;
   border-bottom: 3px solid transparent;
-  color: var(--text-muted);
+  color: rgba(255,255,255,0.35);
   font-size: 0.72rem;
   font-weight: 700;
   font-style: italic;
@@ -3540,11 +3543,11 @@ textarea {
 }
 
 .detail-tab:hover {
-  color: var(--text-secondary);
+  color: rgba(255,255,255,0.65);
 }
 
 .detail-tab.active {
-  color: var(--text-primary);
+  color: rgba(255,255,255,0.9);
   border-bottom-color: var(--adi-magenta);
 }
 
@@ -3552,6 +3555,7 @@ textarea {
   flex: 1;
   overflow-y: auto;
   padding: 0;
+  background: #0d0d0d;
 }
 
 /* Detail Info Tab */
@@ -3563,7 +3567,7 @@ textarea {
   padding: 0;
   margin-bottom: 0;
   border: none;
-  border-bottom: 1px solid var(--border-color);
+  border-bottom: 1px solid rgba(255,255,255,0.07);
 }
 
 .detail-row {
@@ -3581,19 +3585,19 @@ textarea {
 }
 
 .detail-row:not(:last-child) {
-  border-bottom: 1px solid var(--border-color);
+  border-bottom: 1px solid rgba(255,255,255,0.07);
 }
 
 /* Every row in a 2-col grid gets a right border on the left column */
 .detail-row:nth-child(odd):not(.full-width) {
-  border-right: 1px solid var(--border-color);
+  border-right: 1px solid rgba(255,255,255,0.07);
 }
 
 .detail-label {
   font-family: var(--font-heading-compressed);
   font-weight: 700;
   font-style: italic;
-  color: var(--text-muted);
+  color: rgba(255,255,255,0.3);
   font-size: 0.6rem;
   text-transform: uppercase;
   letter-spacing: 0.14em;
@@ -3604,7 +3608,7 @@ textarea {
   font-family: var(--font-heading-compressed);
   font-size: 0.95rem;
   font-weight: 700;
-  color: var(--text-primary);
+  color: rgba(255,255,255,0.88);
   letter-spacing: 0.03em;
   word-break: break-word;
 }
@@ -3622,7 +3626,7 @@ textarea {
   border-radius: 0;
   padding: 14px 16px;
   margin-bottom: 0;
-  border-bottom: 1px solid var(--border-color);
+  border-bottom: 1px solid rgba(255,255,255,0.07);
 }
 
 .detail-prospects .detail-label {
@@ -3634,7 +3638,7 @@ textarea {
   font-family: var(--font-heading-compressed);
   margin: 0;
   font-size: 0.88rem;
-  color: var(--text-secondary);
+  color: rgba(255,255,255,0.65);
   line-height: 1.5;
   letter-spacing: 0.03em;
 }
@@ -3644,7 +3648,7 @@ textarea {
   flex-wrap: wrap;
   gap: 6px;
   padding: 14px 16px;
-  border-bottom: 1px solid var(--border-color);
+  border-bottom: 1px solid rgba(255,255,255,0.07);
   margin-bottom: 0;
 }
 
@@ -5008,12 +5012,12 @@ textarea {
     border-radius: 6px;
   }
 
-  .detail-panel-title h2 {
-    font-size: 0.85rem;
-    line-height: 1.2;
+  .detail-panel-name {
+    font-size: 1.2rem;
+    line-height: 1.1;
   }
 
-  .detail-panel-title p {
+  .detail-panel-location {
     font-size: 0.7rem;
     margin-top: 1px;
   }
@@ -5352,7 +5356,7 @@ textarea {
 
 .detail-social-section {
   padding: 14px 16px;
-  border-bottom: 1px solid var(--border-color);
+  border-bottom: 1px solid rgba(255,255,255,0.07);
   margin-top: 0;
 }
 
@@ -12368,11 +12372,11 @@ textarea {
   height: 28px;
 }
 
-[data-compact="true"] .detail-panel-title h2 {
-  font-size: 0.75rem;
+[data-compact="true"] .detail-panel-name {
+  font-size: 1.1rem;
 }
 
-[data-compact="true"] .detail-panel-title p {
+[data-compact="true"] .detail-panel-location {
   font-size: 0.6rem;
 }
 

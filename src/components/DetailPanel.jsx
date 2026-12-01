@@ -724,33 +724,37 @@ function DetailPanel({ program: initialProgram, mtZionPrograms, sport, isOpen, o
       </div>
 
       <div className="detail-panel-profile">
+        <div className="detail-panel-profile-top">
+          <div className="detail-panel-eyebrow">{sport === 'football' ? 'Select Football' : 'Select Basketball'}</div>
+          <button className="detail-panel-close" onClick={onClose}>
+            <svg width="12" height="12" viewBox="0 0 14 14" fill="none">
+              <path d="M1 1l12 12M13 1L1 13" stroke="currentColor" strokeWidth="1.5" strokeLinecap="square"/>
+            </svg>
+          </button>
+        </div>
+        <h2 className="detail-panel-name">{program.name}</h2>
+        <p className="detail-panel-location">{program.city}, {program.state}</p>
+        <div className="detail-badges-row">
+          <span className="detail-region-badge" style={{ background: regionColor }}>{program.region}</span>
+          {program.level && (
+            <span className="detail-level-badge" style={{ background: levelColor || '#333' }}>{program.level}</span>
+          )}
+          {program.gender && program.gender !== 'Boys' && (
+            <span className="detail-gender-badge">{program.gender}</span>
+          )}
+          {program.teamType && (
+            <span className="detail-gender-badge" style={{ background: '#1a5c2e' }}>{program.teamType}</span>
+          )}
+          {(program.onboarding2027 || program.onboarding2026) && (
+            <span className="detail-onboarding-badge">{program.onboarding2027 ? '2027' : '2026'}</span>
+          )}
+          {isUserAllowed && isContractExpiring && (
+            <span className="detail-expiring-badge">Expiring {expiringYear}</span>
+          )}
+        </div>
         <div className="detail-panel-logo">
           <img src={program.logo} alt={program.name} />
         </div>
-        <div className="detail-panel-title">
-          <div className="detail-panel-eyebrow">{sport === 'football' ? 'Select Football' : 'Select Basketball'}</div>
-          <h2>{program.name}</h2>
-          <p>{program.city}, {program.state}</p>
-          <div className="detail-badges-row">
-            <span className="detail-region-badge" style={{ background: regionColor }}>{program.region}</span>
-            {program.level && (
-              <span className="detail-level-badge" style={{ background: levelColor || '#333' }}>{program.level}</span>
-            )}
-            {program.gender && program.gender !== 'Boys' && (
-              <span className="detail-gender-badge">{program.gender}</span>
-            )}
-            {program.teamType && (
-              <span className="detail-gender-badge" style={{ background: '#1a5c2e' }}>{program.teamType}</span>
-            )}
-            {(program.onboarding2027 || program.onboarding2026) && (
-              <span className="detail-onboarding-badge">{program.onboarding2027 ? '2027' : '2026'}</span>
-            )}
-            {isUserAllowed && isContractExpiring && (
-              <span className="detail-expiring-badge">Expiring {expiringYear}</span>
-            )}
-          </div>
-        </div>
-        <button className="detail-panel-close" onClick={onClose}>&times;</button>
       </div>
 
       {hasMtZionToggle && (
