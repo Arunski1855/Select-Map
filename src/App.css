@@ -1982,147 +1982,139 @@ textarea {
 }
 
 /* Auth Modal - ADI SEL3CT styled */
-.auth-modal {
-  background: var(--bg-primary);
-  padding: 2rem;
+/* ── Auth Modal (dark sheet) ── */
+.auth-modal-wrap {
+  position: relative;
   width: 90%;
   max-width: 400px;
-  position: relative;
-  border: 2px solid var(--adi-black);
 }
 
-.auth-modal h2 {
-  font-family: var(--font-heading-compressed);
-  font-weight: 700;
-  font-style: italic;
-  font-size: 1.75rem;
-  text-transform: uppercase;
-  letter-spacing: var(--letter-spacing-brand);
-  margin: 0 0 1.5rem 0;
-  text-align: center;
-  color: var(--text-primary);
+.auth-card {
+  --ui-crd-tray: #0a0a0a !important;
+  --ui-crd-surface: #111 !important;
+  --ui-crd-strong: #fff !important;
+  --ui-crd-ink: rgba(255,255,255,0.7) !important;
+  --ui-crd-muted: rgba(255,255,255,0.4) !important;
+  --ui-crd-line: rgba(255,255,255,0.08) !important;
+  --ui-crd-line-strong: rgba(255,255,255,0.15) !important;
+  --ui-crd-radius: 0 !important;
+  --ui-crd-shadow: 0 0 0 1px rgba(255,255,255,0.08) !important;
+  --ui-crd-pad: 28px !important;
+  border: 1px solid rgba(255,255,255,0.08);
 }
 
-.auth-modal .form-group {
-  margin-bottom: 1rem;
+.auth-card .ui-crd__card {
+  border-radius: 0 !important;
 }
 
-.auth-modal .form-group label {
-  display: block;
-  margin-bottom: 0.5rem;
-  font-family: var(--font-heading-compressed);
-  font-weight: 700;
-  font-size: 0.85rem;
-  text-transform: uppercase;
-  letter-spacing: var(--letter-spacing-brand);
-  color: var(--text-primary);
+.auth-card .ui-crd__title {
+  font-family: 'adidasFG', sans-serif !important;
+  font-size: 1.5rem !important;
+  font-weight: 700 !important;
+  font-style: italic !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.08em !important;
+  color: #fff !important;
 }
 
-.auth-modal .form-group input {
+.auth-card .ui-crd__desc {
+  font-family: 'adidasFG', sans-serif !important;
+  font-size: 0.75rem !important;
+  letter-spacing: 0.08em !important;
+  color: rgba(255,255,255,0.4) !important;
+  text-transform: uppercase !important;
+}
+
+/* FormField overrides inside auth card */
+.auth-card .ui-fld {
+  --ui-fld-ink: rgba(255,255,255,0.9);
+  --ui-fld-muted: rgba(255,255,255,0.4);
+  --ui-fld-danger: #ff6b6b;
+}
+
+.auth-card .ui-fld__label {
+  font-family: 'adidasFG', sans-serif !important;
+  font-size: 0.65rem !important;
+  font-weight: 700 !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.15em !important;
+  color: rgba(255,255,255,0.5) !important;
+}
+
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.auth-input {
   width: 100%;
-  padding: 0.75rem;
-  border: 2px solid var(--border-color);
-  font-family: var(--font-heading-compressed);
-  font-size: 1rem;
-  background: var(--bg-primary);
-  color: var(--text-primary);
-  box-sizing: border-box;
-  transition: border-color var(--transition-fast);
-}
-
-.auth-modal .form-group input:focus {
-  outline: none;
-  border-color: var(--adi-magenta);
-}
-
-.auth-modal .submit-btn {
-  width: 100%;
-  padding: 0.85rem;
-  background: var(--adi-magenta);
-  color: var(--adi-white);
+  background: transparent;
   border: none;
-  font-family: var(--font-heading-compressed);
+  border-bottom: 1px solid rgba(255,255,255,0.15);
+  padding: 10px 0;
+  font-family: 'adidasFG', sans-serif;
   font-size: 1rem;
+  letter-spacing: 0.05em;
+  color: #fff;
+  outline: none;
+  transition: border-color 0.2s;
+  box-sizing: border-box;
+}
+
+.auth-input::placeholder {
+  color: rgba(255,255,255,0.2);
+}
+
+.auth-input:focus {
+  border-bottom-color: #E500A4;
+}
+
+.auth-submit-btn {
+  width: 100%;
+  padding: 14px;
+  background: #E500A4;
+  color: #fff;
+  border: none;
+  font-family: 'adidasFG', sans-serif;
+  font-size: 0.9rem;
   font-weight: 700;
   font-style: italic;
   text-transform: uppercase;
-  letter-spacing: var(--letter-spacing-brand);
+  letter-spacing: 0.15em;
   cursor: pointer;
-  margin-top: 0.5rem;
-  transition: background var(--transition-fast);
+  margin-top: 8px;
+  transition: background 0.2s;
+  border-radius: 0;
 }
 
-.auth-modal .submit-btn:hover {
-  background: var(--adi-magenta-light);
+.auth-submit-btn:hover {
+  background: #ff00bb;
 }
 
-.auth-modal .submit-btn:disabled {
+.auth-submit-btn:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
 
-.auth-divider {
-  text-align: center;
-  margin: 1.5rem 0;
-  position: relative;
-}
-
-.auth-divider::before {
-  content: '';
+.auth-close-btn {
   position: absolute;
-  left: 0;
-  right: 0;
-  top: 50%;
-  height: 1px;
-  background: var(--border-color);
-}
-
-.auth-divider span {
-  background: var(--bg-primary);
-  padding: 0 1rem;
-  position: relative;
-  color: var(--text-muted);
-  font-size: 0.9rem;
-}
-
-.google-btn {
-  width: 100%;
-  padding: 0.75rem;
-  background: var(--bg-primary);
-  color: var(--text-primary);
-  border: 1px solid var(--border-color);
-  border-radius: 6px;
-  font-size: 1rem;
+  top: 12px;
+  right: 12px;
+  background: none;
+  border: none;
+  color: rgba(255,255,255,0.4);
   cursor: pointer;
+  padding: 6px;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 0.75rem;
+  transition: color 0.2s;
+  z-index: 10;
 }
 
-.google-btn:hover {
-  background: var(--bg-secondary);
-}
-
-.google-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.auth-toggle {
-  text-align: center;
-  margin-top: 1.5rem;
-  color: var(--text-muted);
-  font-size: 0.9rem;
-}
-
-.auth-toggle button {
-  background: none;
-  border: none;
-  color: var(--accent-color);
-  cursor: pointer;
-  font-size: 0.9rem;
-  text-decoration: underline;
+.auth-close-btn:hover {
+  color: #fff;
 }
 
 /* Login Required Overlay */
@@ -2132,7 +2124,7 @@ textarea {
   left: 0;
   right: 0;
   bottom: 0;
-  background: var(--bg-primary);
+  background: #0a0a0a;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2145,53 +2137,55 @@ textarea {
   padding: 2rem;
 }
 
-.login-required-icon {
-  margin-bottom: 1.5rem;
-  color: var(--text-muted);
+.login-required-eyebrow {
+  font-family: 'adidasFG', sans-serif;
+  font-size: 0.6rem;
+  font-weight: 700;
+  font-style: italic;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: #E500A4;
+  margin-bottom: 12px;
 }
 
-.login-required-icon svg {
-  width: 64px;
-  height: 64px;
-}
-
-.login-required-content h3 {
-  font-family: var(--font-heading-compressed);
+.login-required-title {
+  font-family: 'adidasFG', sans-serif;
   font-weight: 700;
   font-style: italic;
   text-transform: uppercase;
-  letter-spacing: var(--letter-spacing-headlines);
-  font-size: 1.75rem;
+  letter-spacing: 0.08em;
+  font-size: 2rem;
   margin: 0 0 0.75rem 0;
-  color: var(--text-primary);
+  color: #fff;
 }
 
-.login-required-content p {
-  font-family: var(--font-heading-compressed);
-  letter-spacing: var(--letter-spacing-headlines);
-  color: var(--text-muted);
+.login-required-msg {
+  font-family: 'adidasFG', sans-serif;
+  letter-spacing: 0.05em;
+  color: rgba(255,255,255,0.4);
   margin: 0 0 1.5rem 0;
-  font-size: 1rem;
+  font-size: 0.9rem;
   line-height: 1.5;
 }
 
 .login-required-btn {
-  padding: 0.85rem 2rem;
-  background: var(--adi-magenta);
+  padding: 14px 2.5rem;
+  background: #E500A4;
   color: white;
   border: none;
-  font-family: var(--font-heading-compressed);
+  font-family: 'adidasFG', sans-serif;
   font-weight: 700;
   font-style: italic;
   text-transform: uppercase;
-  letter-spacing: var(--letter-spacing-headlines);
-  font-size: 1rem;
+  letter-spacing: 0.15em;
+  font-size: 0.9rem;
   cursor: pointer;
-  transition: background var(--transition-fast);
+  transition: background 0.2s;
+  border-radius: 0;
 }
 
 .login-required-btn:hover {
-  background: var(--adi-magenta-light);
+  background: #ff00bb;
 }
 
 /* History Modal */
@@ -5107,7 +5101,7 @@ textarea {
     height: 18px;
   }
 
-  .auth-modal,
+  .auth-modal-wrap,
   .history-modal {
     padding: 1.5rem;
     width: 95%;
@@ -12495,7 +12489,7 @@ textarea {
   }
 
   /* Bottom sheet for modals */
-  .auth-modal,
+  .auth-modal-wrap,
   .history-modal,
   .analytics-modal,
   .contract-dashboard-modal,

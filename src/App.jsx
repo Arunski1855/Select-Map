@@ -1,5 +1,7 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import React from 'react'
+import { Card, CardHeader, CardContent } from './components/ui/card.jsx'
+import { FormField } from './components/ui/form-field.jsx'
 import JSZip from 'jszip'
 import { MapContainer, Marker, Popup, Tooltip, Polyline, useMap } from 'react-leaflet'
 import L from 'leaflet'
@@ -133,7 +135,7 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
       onSuccess()
       onClose()
     } catch (err) {
-      setError(err.message.replace('Firebase: ', ''))
+      setError(err.message.replace('Firebase: ', '').replace(/\(auth\/[^)]+\)\.?/, '').trim())
     } finally {
       setLoading(false)
     }
@@ -143,40 +145,47 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
 
   return (
     <div className="modal-overlay" onClick={onClose}>
-      <div className="auth-modal" onClick={e => e.stopPropagation()}>
-        <button className="modal-close" onClick={onClose}>&times;</button>
-        <h2>Sign In</h2>
-
-        <form onSubmit={handleSubmit}>
-          <div className="form-group">
-            <label>Email</label>
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="your@email.com"
-              required
-            />
-          </div>
-          <div className="form-group">
-            <label>Password</label>
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Password"
-              required
-              minLength={6}
-            />
-          </div>
-
-          {error && <p className="error-message">{error}</p>}
-
-          <button type="submit" className="submit-btn" disabled={loading}>
-            {loading ? 'Please wait...' : 'Sign In'}
-          </button>
-        </form>
-
+      <div className="auth-modal-wrap" onClick={e => e.stopPropagation()}>
+        <Card className="auth-card">
+          <CardHeader
+            titleAs="h2"
+            title="ADI SEL3CT"
+            description="Database access — sign in to continue"
+          />
+          <CardContent>
+            <form onSubmit={handleSubmit} className="auth-form">
+              <FormField label="Email" required error={null}>
+                <input
+                  type="email"
+                  className="auth-input"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="your@email.com"
+                  autoComplete="email"
+                />
+              </FormField>
+              <FormField label="Password" required error={error || null}>
+                <input
+                  type="password"
+                  className="auth-input"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                  autoComplete="current-password"
+                  minLength={6}
+                />
+              </FormField>
+              <button type="submit" className="auth-submit-btn" disabled={loading}>
+                {loading ? 'Signing in...' : 'Sign In'}
+              </button>
+            </form>
+          </CardContent>
+        </Card>
+        <button className="auth-close-btn" onClick={onClose} aria-label="Close">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+            <path d="M1 1l12 12M13 1L1 13" stroke="currentColor" strokeWidth="1.5" strokeLinecap="square"/>
+          </svg>
+        </button>
       </div>
     </div>
   )
@@ -187,14 +196,9 @@ function LoginRequiredOverlay({ onLoginClick, title = "Sign in required", messag
   return (
     <div className="login-required-overlay">
       <div className="login-required-content">
-        <div className="login-required-icon">
-          <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
-            <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
-          </svg>
-        </div>
-        <h3>{title}</h3>
-        <p>{message}</p>
+        <div className="login-required-eyebrow">ADI SEL3CT</div>
+        <h3 className="login-required-title">{title}</h3>
+        <p className="login-required-msg">{message}</p>
         <button className="login-required-btn" onClick={onLoginClick}>
           Sign In
         </button>
