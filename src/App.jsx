@@ -3333,16 +3333,15 @@ function App() {
   }
 
   const handleExportTargets = useCallback(() => {
-    exportTargetsCSV(targetPrograms.filter(t => targetsSport === 'basketball'))
+    exportTargetsCSV(targetPrograms, targetsSport)
     setShowTargetExportMenu(false)
   }, [targetPrograms, targetsSport])
 
   const handleExportRenewals = useCallback(async () => {
-    if (targetsSport !== 'basketball') return
     setIsExportingRenewals(true)
     setShowTargetExportMenu(false)
     try {
-      await exportRenewalsCSV()
+      await exportRenewalsCSV(targetsSport)
     } catch (err) {
       logger.error('Renewals export failed:', err)
       toast.error('Export failed. Please try again.')
@@ -4220,7 +4219,7 @@ function App() {
                 {showTargetExportMenu && (
                   <div style={{ position: 'fixed', inset: 0, zIndex: 199 }} onClick={() => setShowTargetExportMenu(false)} />
                 )}
-                {isUserAllowed && targetsSport === 'basketball' && (
+                {isUserAllowed && (
                   <div className="td-export-menu-wrapper" style={{ position: 'relative' }}>
                     <button
                       className="td-export-btn"

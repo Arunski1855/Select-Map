@@ -8016,9 +8016,9 @@ textarea {
   align-items: center;
   gap: 6px;
   padding: 8px 14px;
-  border: 1px solid var(--border-primary);
+  border: 1px solid rgba(255, 255, 255, 0.4);
   background: transparent;
-  color: var(--text-primary);
+  color: var(--adi-white);
   font-family: var(--font-heading-compressed);
   font-size: 0.9rem;
   font-weight: 700;
@@ -8030,8 +8030,8 @@ textarea {
 }
 
 .td-export-btn:hover:not(:disabled) {
-  background: var(--bg-secondary);
-  border-color: var(--text-secondary);
+  background: rgba(255, 255, 255, 0.12);
+  border-color: var(--adi-white);
 }
 
 .td-export-btn:disabled {
@@ -8044,10 +8044,9 @@ textarea {
   top: calc(100% + 4px);
   right: 0;
   z-index: 200;
-  background: var(--bg-primary);
-  border: 1px solid var(--border-primary);
-  min-width: 230px;
-  box-shadow: 0 4px 16px rgba(0,0,0,0.3);
+  background: var(--adi-black);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  min-width: 250px;
 }
 
 .td-export-option {
@@ -8058,10 +8057,12 @@ textarea {
   padding: 11px 16px;
   background: none;
   border: none;
-  border-bottom: 1px solid var(--border-primary);
-  color: var(--text-primary);
-  font-family: var(--font-body-compressed);
-  font-size: 0.85rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+  color: var(--adi-white);
+  font-family: var(--font-heading-compressed);
+  font-size: 0.9rem;
+  text-transform: uppercase;
+  letter-spacing: var(--letter-spacing-brand);
   text-align: left;
   cursor: pointer;
   transition: background var(--transition-fast);
@@ -8072,7 +8073,7 @@ textarea {
 }
 
 .td-export-option:hover {
-  background: var(--bg-secondary);
+  background: rgba(255, 255, 255, 0.12);
 }
 
 /* KPI Bar */
