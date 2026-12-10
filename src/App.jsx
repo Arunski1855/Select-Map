@@ -261,9 +261,11 @@ const TILE_PROVIDERS = {
   }
 }
 
-// Select provider: Mapbox > Stadia (if keys exist), otherwise CartoDB Voyager
+// Select provider: Mapbox > Stadia (if keys exist), otherwise Esri
+// Mapbox public tokens always start with 'pk.ey'; anything else is a placeholder
+const isValidMapboxToken = (t) => typeof t === 'string' && t.startsWith('pk.ey')
 const getActiveProvider = () => {
-  if (import.meta.env.VITE_MAPBOX_TOKEN) return TILE_PROVIDERS.mapbox
+  if (isValidMapboxToken(import.meta.env.VITE_MAPBOX_TOKEN)) return TILE_PROVIDERS.mapbox
   if (import.meta.env.VITE_STADIA_TOKEN) return TILE_PROVIDERS.stadia
   return TILE_PROVIDERS.carto
 }
@@ -273,7 +275,7 @@ function DynamicTileLayer({ darkMode }) {
   const map = useMap()
   const provider = getActiveProvider()
   const url = darkMode ? provider.dark : provider.light
-  const isMapbox = import.meta.env.VITE_MAPBOX_TOKEN
+  const isMapbox = isValidMapboxToken(import.meta.env.VITE_MAPBOX_TOKEN)
 
   useEffect(() => {
     const tileLayer = L.tileLayer(url, {
