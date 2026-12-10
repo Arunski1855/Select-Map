@@ -709,9 +709,10 @@ function DetailPanel({ program: initialProgram, mtZionPrograms, sport, isOpen, o
       className={`detail-panel ${isOpen ? 'open' : ''} ${isDragging ? 'dragging' : ''}`}
       style={sheetStyle}
     >
-      {/* Banner area - school-led moment uses school primary color */}
+      {/* Banner — school color with sport label + close button */}
       <div className="detail-panel-banner" style={{ background: schoolColor }}>
         <span className="detail-panel-banner-text">{sport === 'football' ? 'Select Football' : 'Select Basketball'}</span>
+        <button className="detail-panel-close" onClick={onClose}>&times;</button>
       </div>
 
       {/* Drag handle for mobile */}
@@ -723,33 +724,35 @@ function DetailPanel({ program: initialProgram, mtZionPrograms, sport, isOpen, o
         <div className="detail-panel-handle-bar" />
       </div>
 
-      <div className="detail-panel-profile">
-        <div className="detail-panel-logo">
+      {/* Hanging seal logo — overlaps banner/identity boundary */}
+      <div className="detail-panel-seal-row">
+        <div className="detail-panel-seal">
           <img src={program.logo} alt={program.name} />
         </div>
-        <div className="detail-panel-title">
-          <h2>{program.name}</h2>
-          <p>{program.city}, {program.state}</p>
-          <div className="detail-badges-row">
-            <span className="detail-region-badge" style={{ background: regionColor }}>{program.region}</span>
-            {program.level && (
-              <span className="detail-level-badge" style={{ background: levelColor || '#333' }}>{program.level}</span>
-            )}
-            {program.gender && program.gender !== 'Boys' && (
-              <span className="detail-gender-badge">{program.gender}</span>
-            )}
-            {program.teamType && (
-              <span className="detail-gender-badge" style={{ background: '#1a5c2e' }}>{program.teamType}</span>
-            )}
-            {program.onboarding2026 && (
-              <span className="detail-onboarding-badge">2026</span>
-            )}
-            {isUserAllowed && isContractExpiring && (
-              <span className="detail-expiring-badge">Expiring {expiringYear}</span>
-            )}
-          </div>
+      </div>
+
+      {/* Identity — dark block, centered, sits below the seal */}
+      <div className="detail-panel-identity">
+        <h2>{program.name}</h2>
+        <p>{program.city}, {program.state}</p>
+        <div className="detail-badges-row">
+          <span className="detail-region-badge" style={{ background: regionColor }}>{program.region}</span>
+          {program.level && (
+            <span className="detail-level-badge" style={{ background: levelColor || '#333' }}>{program.level}</span>
+          )}
+          {program.gender && program.gender !== 'Boys' && (
+            <span className="detail-gender-badge">{program.gender}</span>
+          )}
+          {program.teamType && (
+            <span className="detail-gender-badge" style={{ background: '#1a5c2e' }}>{program.teamType}</span>
+          )}
+          {program.onboarding2026 && (
+            <span className="detail-onboarding-badge">2026</span>
+          )}
+          {isUserAllowed && isContractExpiring && (
+            <span className="detail-expiring-badge">Expiring {expiringYear}</span>
+          )}
         </div>
-        <button className="detail-panel-close" onClick={onClose}>&times;</button>
       </div>
 
       {hasMtZionToggle && (
