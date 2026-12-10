@@ -8008,6 +8008,71 @@ textarea {
   background: var(--adi-magenta-light);
 }
 
+/* Export button + dropdown */
+.td-export-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border: 1px solid var(--border-primary);
+  background: transparent;
+  color: var(--text-primary);
+  font-family: var(--font-heading-compressed);
+  font-size: 0.9rem;
+  font-weight: 700;
+  font-style: italic;
+  text-transform: uppercase;
+  letter-spacing: var(--letter-spacing-brand);
+  cursor: pointer;
+  transition: background var(--transition-fast), border-color var(--transition-fast);
+}
+
+.td-export-btn:hover:not(:disabled) {
+  background: var(--bg-secondary);
+  border-color: var(--text-secondary);
+}
+
+.td-export-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.td-export-dropdown {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 200;
+  background: var(--bg-primary);
+  border: 1px solid var(--border-primary);
+  min-width: 230px;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.3);
+}
+
+.td-export-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 11px 16px;
+  background: none;
+  border: none;
+  border-bottom: 1px solid var(--border-primary);
+  color: var(--text-primary);
+  font-family: var(--font-body-compressed);
+  font-size: 0.85rem;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--transition-fast);
+}
+
+.td-export-option:last-child {
+  border-bottom: none;
+}
+
+.td-export-option:hover {
+  background: var(--bg-secondary);
+}
+
 /* KPI Bar */
 .td-kpi-bar {
   display: flex;

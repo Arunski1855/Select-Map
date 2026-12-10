@@ -55,6 +55,7 @@ import BackupPanel from './components/BackupPanel'
 import ToastContainer from './components/ToastContainer'
 import { useToast } from './hooks/useToast'
 import { initAutoBackup, isBackupNeeded } from './utils/autoBackup'
+import { exportTargetsCSV, exportRenewalsCSV } from './utils/acquisitionsExport'
 import { REGIONS, REGION_LIST, LEVEL_COLORS, TABS, PIPELINE_STATUSES, PRIORITIES } from './constants'
 import logger from './utils/logger'
 import 'leaflet/dist/leaflet.css'
@@ -2531,6 +2532,8 @@ function App() {
   const [targetDashboardView, setTargetDashboardView] = useState('dashboard') // 'dashboard' or 'kanban' or 'list' or 'map'
   const [draggedTarget, setDraggedTarget] = useState(null)
   const [dragOverColumn, setDragOverColumn] = useState(null)
+  const [showTargetExportMenu, setShowTargetExportMenu] = useState(false)
+  const [isExportingRenewals, setIsExportingRenewals] = useState(false)
 
   // Contract dashboard and map layer
   const [allContractDetails, setAllContractDetails] = useState({})
@@ -3206,6 +3209,24 @@ function App() {
     setIsTargetFormOpen(false)
     setEditingTarget(null)
   }
+
+  const handleExportTargets = useCallback(() => {
+    exportTargetsCSV(targetPrograms.filter(t => targetsSport === 'basketball'))
+    setShowTargetExportMenu(false)
+  }, [targetPrograms, targetsSport])
+
+  const handleExportRenewals = useCallback(async () => {
+    if (targetsSport !== 'basketball') return
+    setIsExportingRenewals(true)
+    setShowTargetExportMenu(false)
+    try {
+      await exportRenewalsCSV()
+    } catch (err) {
+      logger.error('Renewals export failed:', err)
+      toast.error('Export failed. Please try again.')
+    }
+    setIsExportingRenewals(false)
+  }, [targetsSport, toast])
 
   // Filtered target programs
   const filteredTargetPrograms = useMemo(() => {
@@ -4072,6 +4093,46 @@ function App() {
                     <option key={p.id} value={p.id}>{p.label}</option>
                   ))}
                 </select>
+
+                {showTargetExportMenu && (
+                  <div style={{ position: 'fixed', inset: 0, zIndex: 199 }} onClick={() => setShowTargetExportMenu(false)} />
+                )}
+                {isUserAllowed && targetsSport === 'basketball' && (
+                  <div className="td-export-menu-wrapper" style={{ position: 'relative' }}>
+                    <button
+                      className="td-export-btn"
+                      onClick={() => setShowTargetExportMenu(v => !v)}
+                      disabled={isExportingRenewals}
+                      title="Export acquisitions data"
+                    >
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                        <polyline points="7 10 12 15 17 10"/>
+                        <line x1="12" y1="15" x2="12" y2="3"/>
+                      </svg>
+                      <span>{isExportingRenewals ? 'Exporting…' : 'Export'}</span>
+                    </button>
+                    {showTargetExportMenu && (
+                      <div className="td-export-dropdown" onClick={() => setShowTargetExportMenu(false)}>
+                        <button className="td-export-option" onClick={handleExportTargets}>
+                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                            <circle cx="12" cy="12" r="10"/>
+                            <line x1="12" y1="8" x2="12" y2="16"/>
+                            <line x1="8" y1="12" x2="16" y2="12"/>
+                          </svg>
+                          Targets Pipeline CSV
+                        </button>
+                        <button className="td-export-option" onClick={handleExportRenewals}>
+                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                            <polyline points="23 4 23 10 17 10"/>
+                            <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+                          </svg>
+                          Renewals (Expiring Contracts) CSV
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 {isUserAllowed && (
                   <button className="td-add-btn" onClick={() => setIsTargetFormOpen(true)}>
