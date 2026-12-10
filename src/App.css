@@ -3270,6 +3270,15 @@ textarea {
   transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   overflow: hidden;
   border-left: 1px solid var(--border-color);
+
+  /* ADI SEL3CT dark sheet — panel always dark regardless of app theme */
+  --bg-primary: #0a0a0a;
+  --bg-secondary: #111111;
+  --bg-tertiary: #1a1a1a;
+  --text-primary: #ffffff;
+  --text-secondary: #e0e0e0;
+  --text-muted: #888888;
+  --border-color: #252525;
 }
 
 .detail-panel.open {
@@ -3280,13 +3289,15 @@ textarea {
   transition: none !important;
 }
 
-/* Detail Panel Banner */
+/* Detail Panel Banner — school color with sport label + close btn */
 .detail-panel-banner {
-  padding: 6px 16px;
+  padding: 10px 12px 10px 16px;
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: space-between;
   flex-shrink: 0;
+  min-height: 52px;
+  position: relative;
 }
 
 .detail-panel-banner-text {
@@ -3327,8 +3338,8 @@ textarea {
 }
 
 .detail-panel-close {
-  background: var(--adi-magenta);
-  border: none;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.3);
   color: var(--adi-white);
   font-size: 1.1rem;
   font-weight: 700;
@@ -3340,13 +3351,13 @@ textarea {
   justify-content: center;
   transition: all var(--transition-fast);
   flex-shrink: 0;
-  margin-left: auto;
   position: relative;
   z-index: 1;
 }
 
 .detail-panel-close:hover {
-  background: var(--adi-black);
+  background: var(--adi-magenta);
+  border-color: var(--adi-magenta);
   color: var(--adi-white);
   transform: scale(1.1);
 }
@@ -3366,58 +3377,50 @@ textarea {
   z-index: 1;
 }
 
-.detail-panel-profile {
+/* Hanging seal row — overlaps banner/identity boundary */
+.detail-panel-seal-row {
   display: flex;
+  justify-content: center;
   align-items: flex-start;
-  gap: 12px;
-  padding: 14px 16px;
-  border-bottom: 1px solid var(--border-color);
+  margin-top: -40px;
   position: relative;
-  background: var(--adi-black);
-  overflow: hidden;
-}
-
-/* Backdrop texture for detail panel header */
-.detail-panel-profile::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background-image: url('/textures/backdrop-two.jpg');
-  background-size: 400%;
-  background-position: 30% 60%;
-  opacity: 0.5;
+  z-index: 2;
+  flex-shrink: 0;
   pointer-events: none;
 }
 
-/* Handle is now a separate element .detail-panel-handle */
-
-.detail-panel-logo {
-  width: 44px;
-  height: 44px;
-  border-radius: 8px;
+/* Circular seal logo */
+.detail-panel-seal {
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 255, 255, 0.9);
+  background: white;
   overflow: hidden;
-  background: var(--adi-white);
-  border: 2px solid rgba(255, 255, 255, 0.3);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.55);
+  pointer-events: auto;
   flex-shrink: 0;
-  position: relative;
-  z-index: 1;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
 }
 
-.detail-panel-logo img {
+.detail-panel-seal img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
+  padding: 4px;
+  display: block;
 }
 
-.detail-panel-title {
-  flex: 1;
-  min-width: 0;
-  position: relative;
-  z-index: 1;
+/* Identity block — dark, centered, sits below the seal */
+.detail-panel-identity {
+  background: var(--adi-black);
+  margin-top: -40px;
+  padding: 46px 16px 14px;
+  text-align: center;
+  flex-shrink: 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
 }
 
-.detail-panel-title h2 {
+.detail-panel-identity h2 {
   font-family: var(--font-heading-compressed);
   margin: 0;
   font-size: 1.25rem;
@@ -3427,18 +3430,19 @@ textarea {
   text-transform: uppercase;
   letter-spacing: var(--letter-spacing-brand);
   line-height: 1.1;
-  position: relative;
-  z-index: 1;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
 }
 
-.detail-panel-title p {
+.detail-panel-identity > p {
   font-family: var(--font-body);
-  margin: 2px 0 0;
-  font-size: 0.78rem;
-  color: rgba(255, 255, 255, 0.7);
-  position: relative;
-  z-index: 1;
+  margin: 3px 0 8px;
+  font-size: 0.75rem;
+  color: rgba(255, 255, 255, 0.5);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.detail-panel-identity .detail-badges-row {
+  justify-content: center;
 }
 
 /* Mt. Zion Prep/National toggle */
@@ -3446,8 +3450,8 @@ textarea {
   display: flex;
   gap: 0;
   padding: 8px 16px;
-  background: var(--card-bg);
-  border-bottom: 1px solid var(--border-color);
+  background: var(--adi-black);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
 }
 .mtzion-toggle-btn {
   flex: 1;
@@ -3457,9 +3461,9 @@ textarea {
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.5px;
-  border: 1.5px solid var(--border-color);
-  background: var(--card-bg);
-  color: var(--text-muted);
+  border: 1.5px solid rgba(255, 255, 255, 0.15);
+  background: transparent;
+  color: rgba(255, 255, 255, 0.45);
   cursor: pointer;
   transition: all 0.15s;
 }
@@ -3478,8 +3482,9 @@ textarea {
 
 .detail-panel-tabs {
   display: flex;
-  border-bottom: 1px solid var(--border-color);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
   flex-shrink: 0;
+  background: var(--adi-black);
 }
 
 .detail-tab {
@@ -3489,7 +3494,7 @@ textarea {
   background: none;
   border: none;
   border-bottom: 2px solid transparent;
-  color: var(--text-muted);
+  color: rgba(255, 255, 255, 0.4);
   font-size: 0.8rem;
   font-weight: 700;
   text-transform: uppercase;
@@ -3499,14 +3504,15 @@ textarea {
 }
 
 .detail-tab:hover {
-  color: var(--text-secondary);
-  background: var(--bg-secondary);
+  color: rgba(255, 255, 255, 0.75);
+  background: rgba(255, 255, 255, 0.04);
 }
 
 .detail-tab.active {
-  color: var(--text-primary);
+  color: var(--adi-white);
   border-bottom-color: var(--adi-magenta);
   font-weight: 700;
+  background: transparent;
 }
 
 .detail-panel-content {
@@ -4904,7 +4910,8 @@ textarea {
 
   /* Banner compact on mobile */
   .detail-panel-banner {
-    padding: 4px 12px;
+    padding: 8px 10px 8px 14px;
+    min-height: 44px;
     border-radius: 0;
   }
 
@@ -4913,26 +4920,27 @@ textarea {
     letter-spacing: 1.5px;
   }
 
-  /* Detail panel compact on mobile */
-  .detail-panel-profile {
-    padding: 6px 14px 8px;
-    gap: 8px;
+  /* Identity compact on mobile */
+  .detail-panel-identity {
+    padding: 38px 14px 10px;
+    margin-top: -34px;
   }
 
-  .detail-panel-logo {
-    width: 36px;
-    height: 36px;
-    border-radius: 6px;
+  .detail-panel-seal-row {
+    margin-top: -34px;
   }
 
-  .detail-panel-title h2 {
-    font-size: 0.85rem;
-    line-height: 1.2;
+  .detail-panel-seal {
+    width: 68px;
+    height: 68px;
   }
 
-  .detail-panel-title p {
-    font-size: 0.7rem;
-    margin-top: 1px;
+  .detail-panel-identity h2 {
+    font-size: 0.95rem;
+  }
+
+  .detail-panel-identity > p {
+    font-size: 0.68rem;
   }
 
   .detail-region-badge {
@@ -4942,12 +4950,11 @@ textarea {
   }
 
   .detail-panel-close {
-    width: 28px;
-    height: 28px;
+    width: 26px;
+    height: 26px;
     font-size: 1rem;
-    align-self: center;
-    min-width: 28px;
-    min-height: 28px;
+    min-width: 26px;
+    min-height: 26px;
   }
 
   .detail-tab {
