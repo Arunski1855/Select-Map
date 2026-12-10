@@ -24,7 +24,7 @@ const today = () => new Date().toISOString().split('T')[0]
  * Export basketball target programs as CSV.
  * @param {Array} targets - Array of target program objects (already loaded in state)
  */
-export const exportTargetsCSV = (targets) => {
+export const exportTargetsCSV = (targets, sport = 'basketball') => {
   const statusLabel = (id) => PIPELINE_STATUSES.find(s => s.id === id)?.label || id || ''
   const priorityLabel = (id) => PRIORITIES.find(p => p.id === id)?.label || id || ''
 
@@ -66,21 +66,21 @@ export const exportTargetsCSV = (targets) => {
     t.timestamp ? new Date(t.timestamp).toLocaleDateString('en-US') : ''
   ])
 
-  downloadCsv(toCsv(headers, rows), `adi-select-basketball-targets-${today()}.csv`)
+  downloadCsv(toCsv(headers, rows), `adi-select-${sport}-targets-${today()}.csv`)
 }
 
 /**
  * Export basketball renewals (programs with expiring contracts) as CSV.
  * Fetches both programs and contract details directly from Firebase.
  */
-export const exportRenewalsCSV = async () => {
+export const exportRenewalsCSV = async (sport = 'basketball') => {
   const database = getDatabase()
   const currentYear = new Date().getFullYear()
 
   // Fetch basketball programs and contracts in parallel
   const [programsSnap, contractsSnap] = await Promise.all([
-    get(ref(database, 'programs/basketball')),
-    get(ref(database, 'contractDetails/basketball'))
+    get(ref(database, `programs/${sport}`)),
+    get(ref(database, `contractDetails/${sport}`))
   ])
 
   const programs = programsSnap.exists() ? Object.values(programsSnap.val()) : []
@@ -131,10 +131,10 @@ export const exportRenewalsCSV = async () => {
 
   if (rows.length === 0) {
     // Still download an empty CSV so the user knows the query ran
-    downloadCsv(toCsv(headers, []), `adi-select-basketball-renewals-${today()}.csv`)
+    downloadCsv(toCsv(headers, []), `adi-select-${sport}-renewals-${today()}.csv`)
     return 0
   }
 
-  downloadCsv(toCsv(headers, rows), `adi-select-basketball-renewals-${today()}.csv`)
+  downloadCsv(toCsv(headers, rows), `adi-select-${sport}-renewals-${today()}.csv`)
   return rows.length
 }
