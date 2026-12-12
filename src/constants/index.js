@@ -137,6 +137,7 @@ export const TABS = [
   { id: 'basketball', name: 'Select Basketball', icon: '/logos/Adiselect_Horizontal_Logotype_Black.png' },
   { id: 'football', name: 'Select Football (Mahomes)', icon: '/logos/mahomes-logo.png' },
   { id: 'sterling', name: 'Select Football (Sterling)', icon: '/logos/mahomes-logo.png' },
+  { id: 'all-football', name: 'Select Football (All)', icon: '/logos/mahomes-logo.png' },
   { id: '3ssb', name: '3 Stripe Summer Basketball', icon: '/logos/adidas-logo.png' },
   { id: 'events', name: 'Select Events', icon: '/logos/adidas-logo.png' },
   { id: 'targets', name: 'Target Programs', icon: '/logos/adidas-logo.png' }

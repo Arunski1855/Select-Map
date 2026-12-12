@@ -2695,8 +2695,8 @@ function App() {
     if (activeTab === 'events') return
     setIsLoading(true)
 
-    // Sterling tab shares football data but filtered to Gold level
-    const sportKey = activeTab === 'sterling' ? 'football' : activeTab
+    // Sterling and all-football tabs share football Firebase path
+    const sportKey = (activeTab === 'sterling' || activeTab === 'all-football') ? 'football' : activeTab
 
     const unsubscribe = subscribeToPrograms(sportKey, (data) => {
       let filtered = data.filter(p => !p.isArchived).map(p => ({
@@ -2709,6 +2709,7 @@ function App() {
         // Show Mahomes-tier + legacy programs with no level (pre-tier system)
         filtered = filtered.filter(p => p.level === 'Mahomes' || !p.level || p.level === '')
       }
+      // all-football: no level filter — shows every football program
       setPrograms(filtered)
       setIsLoading(false)
     })
@@ -2745,7 +2746,8 @@ function App() {
     if (activeTab === 'events' || activeTab === 'targets') return
     // Defer archived programs by 1s
     const timeout = setTimeout(() => {
-      const unsubscribe = subscribeToArchivedPrograms(activeTab, setArchivedPrograms)
+      const archiveKey = (activeTab === 'sterling' || activeTab === 'all-football') ? 'football' : activeTab
+      const unsubscribe = subscribeToArchivedPrograms(archiveKey, setArchivedPrograms)
       return () => unsubscribe()
     }, 1000)
     return () => clearTimeout(timeout)
@@ -2880,7 +2882,7 @@ function App() {
             contractStatus = 'none'
           }
         }
-        const levelTier = (activeTab === 'football' || activeTab === 'sterling') ? (program.level || null) : null
+        const levelTier = (activeTab === 'football' || activeTab === 'sterling' || activeTab === 'all-football') ? (program.level || null) : null
         icons[program.id] = createLogoIcon(program.logo, program.name, false, contractStatus, program.isSelect, contractYearsRemaining, contractTier, levelTier, program.onboarding2027)
       }
     })
@@ -3102,8 +3104,8 @@ function App() {
     setEditingEvent(null)
   }
 
-  // Normalize sport key — sterling tab writes to football path in Firebase
-  const sportKey = activeTab === 'sterling' ? 'football' : activeTab
+  // Normalize sport key — sterling/all-football tabs write to football path in Firebase
+  const sportKey = (activeTab === 'sterling' || activeTab === 'all-football') ? 'football' : activeTab
 
   // Add a new program
   const handleAddProgram = async (newProgram) => {
@@ -3404,7 +3406,7 @@ function App() {
 
       const doc = new jsPDF()
       const today = new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
-      const tabName = (activeTab === 'football' || activeTab === 'sterling') ? 'Select Football' : 'Select Basketball'
+      const tabName = (activeTab === 'football' || activeTab === 'sterling' || activeTab === 'all-football') ? 'Select Football' : 'Select Basketball'
       const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent)
 
       // Header
@@ -3603,7 +3605,7 @@ function App() {
 
       const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
       const today = new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
-      const sportLabel = (activeTab === 'football' || activeTab === 'sterling') ? 'SELECT FOOTBALL' : 'SELECT BASKETBALL'
+      const sportLabel = (activeTab === 'football' || activeTab === 'sterling' || activeTab === 'all-football') ? 'SELECT FOOTBALL' : 'SELECT BASKETBALL'
       const sorted = [...filteredPrograms].sort((a, b) => (a.name || '').localeCompare(b.name || ''))
 
       // Black header bar
@@ -3847,6 +3849,7 @@ function App() {
                 {tab.id === 'basketball' ? 'Basketball'
                   : tab.id === 'football' ? 'Mahomes'
                   : tab.id === 'sterling' ? 'Sterling'
+                  : tab.id === 'all-football' ? 'All Football'
                   : tab.id === '3ssb' ? '3SSB'
                   : tab.id === 'events' ? 'Events'
                   : 'Targets'}
@@ -3922,7 +3925,7 @@ function App() {
             <span className="cs-count">{filteredPrograms.length} Programs</span>
 
             {/* Gender pills (basketball only) */}
-            {activeTab !== 'football' && activeTab !== 'sterling' && (
+            {activeTab !== 'football' && activeTab !== 'sterling' && activeTab !== 'all-football' && (
               <div className="cs-gender-pills">
                 {['Boys', 'Girls', 'all'].map(g => (
                   <button key={g} className={`cs-gender-pill${filterGender === g ? ' active' : ''}`}
@@ -5369,7 +5372,7 @@ function App() {
 
         {/* Floating status footer — overlays map, does not push content */}
         <footer className="footer">
-          {(activeTab === 'basketball' || activeTab === 'football' || activeTab === 'sterling') && (
+          {(activeTab === 'basketball' || activeTab === 'football' || activeTab === 'sterling' || activeTab === 'all-football') && (
             <div className="stier-banner">
               <span className="stier-text">WELCOME TO THE S-TIER</span>
             </div>
@@ -5426,7 +5429,7 @@ function App() {
                   <span className="mobile-sheet-count">{filteredPrograms.length}</span>
                   <span className="mobile-sheet-label">
                     {filterGender !== 'all' ? filterGender : 'All'}{' '}
-                    {activeTab === 'basketball' ? 'Basketball' : activeTab === 'football' ? 'Mahomes' : activeTab === 'sterling' ? 'Sterling' : '3SSB'}{' '}
+                    {activeTab === 'basketball' ? 'Basketball' : activeTab === 'football' ? 'Mahomes' : activeTab === 'sterling' ? 'Sterling' : activeTab === 'all-football' ? 'All Football' : '3SSB'}{' '}
                     programs
                   </span>
                   {selectedRegion !== 'all' && <span className="mobile-sheet-pill">{selectedRegion}</span>}
@@ -5519,7 +5522,7 @@ function App() {
                   </span>
                   <span>Export</span>
                 </button>
-                {activeTab !== 'football' && activeTab !== 'sterling' && activeTab !== 'events' && activeTab !== 'targets' && (
+                {activeTab !== 'football' && activeTab !== 'sterling' && activeTab !== 'all-football' && activeTab !== 'events' && activeTab !== 'targets' && (
                   <>
                     <div className="mobile-nav-sheet-divider" />
                     <div className="mobile-nav-sheet-label">Gender</div>
@@ -5625,7 +5628,7 @@ function App() {
         sport={sportKey}
         editProgram={editingProgram}
         user={user}
-        defaultLevel={activeTab === 'sterling' ? 'Gold' : ''}
+        defaultLevel={activeTab === 'sterling' ? 'Gold' : activeTab === 'football' ? 'Mahomes' : ''}
       />
 
       <AuthModal
@@ -5739,7 +5742,7 @@ function App() {
                   <span>Export Report (PDF)</span>
                 </button>
               )}
-              {(activeTab === 'football' || activeTab === 'sterling') && (
+              {(activeTab === 'football' || activeTab === 'sterling' || activeTab === 'all-football') && (
                 <button className="export-modal-btn" onClick={handleExportMahomesDeck}>
                   <span className="export-modal-icon">
                     <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
