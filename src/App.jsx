@@ -3689,6 +3689,152 @@ function App() {
     }
   }, [activeTab, filteredPrograms])
 
+  // Export basketball targets + renewals as PDF acquisition guide
+  const handleExportTargetsRenewals = useCallback(async () => {
+    try {
+      const jsPDF = (await import('jspdf')).default
+      const autoTable = (await import('jspdf-autotable')).default
+
+      const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' })
+      const today = new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
+      const currentYr = new Date().getFullYear()
+
+      const drawHeader = (title, subtitle) => {
+        doc.setFillColor(0, 0, 0)
+        doc.rect(0, 0, 297, 20, 'F')
+        doc.setTextColor(229, 0, 164)
+        doc.setFont('helvetica', 'bolditalic')
+        doc.setFontSize(7)
+        doc.text('ADI SEL3CT — CONFIDENTIAL', 10, 8)
+        doc.setTextColor(255, 255, 255)
+        doc.setFontSize(13)
+        doc.text(title, 10, 16)
+        doc.setFont('helvetica', 'normal')
+        doc.setFontSize(7)
+        doc.text(subtitle, 297 - 10, 8, { align: 'right' })
+        doc.text(today, 297 - 10, 14, { align: 'right' })
+      }
+
+      const drawFooter = (pageNum) => {
+        doc.setFillColor(0, 0, 0)
+        doc.rect(0, 190, 297, 10, 'F')
+        doc.setTextColor(255, 255, 255)
+        doc.setFont('helvetica', 'bolditalic')
+        doc.setFontSize(6)
+        doc.text('ADI SEL3CT — CONFIDENTIAL', 10, 196)
+        doc.setFont('helvetica', 'normal')
+        doc.text(`Page ${pageNum}`, 297 - 10, 196, { align: 'right' })
+      }
+
+      // ── PAGE 1: TARGET PIPELINE ──
+      // Fetch all basketball targets fresh from firebase for this export
+      const { getDatabase, ref: fbRef, get } = await import('firebase/database')
+      const db = getDatabase()
+      const targSnap = await get(fbRef(db, 'targetPrograms/basketball'))
+      const allTargets = targSnap.exists()
+        ? Object.entries(targSnap.val()).map(([id, v]) => ({ id, ...v })).filter(t => !['signed', 'lost'].includes(t.status))
+        : []
+
+      const priorityOrder = { high: 0, medium: 1, low: 2 }
+      allTargets.sort((a, b) => (priorityOrder[a.priority] ?? 3) - (priorityOrder[b.priority] ?? 3) || (a.name || '').localeCompare(b.name || ''))
+
+      drawHeader('SELECT BASKETBALL — ACQUISITION TARGETS', 'Target Pipeline')
+
+      autoTable(doc, {
+        startY: 23,
+        head: [['School', 'City', 'State', 'Region', 'Priority', 'Status', 'Head Coach', 'Notes']],
+        body: allTargets.map(t => [
+          t.name || '',
+          t.city || '',
+          t.state || '',
+          t.region || '',
+          (t.priority || '').toUpperCase(),
+          (t.status || '').replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase()),
+          t.headCoach || '',
+          t.notes || ''
+        ]),
+        styles: { font: 'helvetica', fontSize: 7.5, cellPadding: 2.5, overflow: 'linebreak' },
+        headStyles: { fillColor: [0, 0, 0], textColor: [255, 255, 255], fontStyle: 'bolditalic', fontSize: 7 },
+        alternateRowStyles: { fillColor: [245, 245, 245] },
+        columnStyles: {
+          0: { cellWidth: 42 },
+          1: { cellWidth: 28 },
+          2: { cellWidth: 14 },
+          3: { cellWidth: 22 },
+          4: { cellWidth: 18 },
+          5: { cellWidth: 32 },
+          6: { cellWidth: 36 },
+          7: { cellWidth: 'auto' }
+        },
+        margin: { left: 10, right: 10 },
+        didDrawPage: (data) => { drawFooter(data.pageNumber) }
+      })
+
+      // ── PAGE 2: RENEWALS ──
+      doc.addPage()
+      const contractSnap = await get(fbRef(db, 'contractDetails/basketball'))
+      const allContracts = contractSnap.exists() ? contractSnap.val() : {}
+
+      // Pull basketball programs for name/location lookup
+      const progSnap = await get(fbRef(db, 'programs/basketball'))
+      const allProgs = progSnap.exists()
+        ? Object.entries(progSnap.val()).map(([id, v]) => ({ id, ...v })).filter(p => !p.isArchived)
+        : []
+
+      const renewals = allProgs.filter(p => {
+        const c = allContracts[p.id]
+        if (!c) return false
+        const termYears = c.term?.match(/\b(20\d{2})\b/g)?.map(Number) || []
+        const termEndYear = termYears.length > 0 ? Math.max(...termYears) : null
+        return c[`contractExpiring${currentYr}`] || c[`contractExpiring${currentYr + 1}`] || termEndYear === currentYr || termEndYear === currentYr + 1
+      }).sort((a, b) => (a.name || '').localeCompare(b.name || ''))
+
+      drawHeader('SELECT BASKETBALL — CONTRACT RENEWALS', `Expiring ${currentYr}–${currentYr + 1}`)
+
+      autoTable(doc, {
+        startY: 23,
+        head: [['School', 'City', 'State', 'Region', 'Level', 'Contract Term', 'Travel Stipend', 'Product Allotment', 'Head Coach']],
+        body: renewals.map(p => {
+          const c = allContracts[p.id] || {}
+          return [
+            p.name || '',
+            p.city || '',
+            p.state || '',
+            p.region || '',
+            p.level || '',
+            c.term || '',
+            c.travelStipend || '',
+            c.productAllotment || '',
+            p.headCoach || ''
+          ]
+        }),
+        styles: { font: 'helvetica', fontSize: 7.5, cellPadding: 2.5, overflow: 'linebreak' },
+        headStyles: { fillColor: [0, 0, 0], textColor: [255, 255, 255], fontStyle: 'bolditalic', fontSize: 7 },
+        alternateRowStyles: { fillColor: [245, 245, 245] },
+        columnStyles: {
+          0: { cellWidth: 40 },
+          1: { cellWidth: 26 },
+          2: { cellWidth: 12 },
+          3: { cellWidth: 20 },
+          4: { cellWidth: 18 },
+          5: { cellWidth: 28 },
+          6: { cellWidth: 28 },
+          7: { cellWidth: 28 },
+          8: { cellWidth: 'auto' }
+        },
+        margin: { left: 10, right: 10 },
+        didDrawPage: (data) => { drawFooter(data.pageNumber) }
+      })
+
+      const filename = `adi-select-basketball-targets-renewals-${new Date().toISOString().split('T')[0]}.pdf`
+      doc.save(filename)
+      toast.success(`Exported ${allTargets.length} targets + ${renewals.length} renewals.`)
+    } catch (err) {
+      logger.error('Targets/renewals export error:', err)
+      toast.error(`Export failed: ${err.message || 'Unknown error'}`)
+    }
+  }, [toast])
+
   // Edit a program
   const handleEditProgram = async (updatedProgram) => {
     try {
@@ -5753,6 +5899,16 @@ function App() {
                     </svg>
                   </span>
                   <span>Mahomes Deck (PDF)</span>
+                </button>
+              )}
+              {activeTab === 'basketball' && isUserAllowed && (
+                <button className="export-modal-btn" onClick={handleExportTargetsRenewals}>
+                  <span className="export-modal-icon">
+                    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/>
+                    </svg>
+                  </span>
+                  <span>Targets + Renewals (PDF)</span>
                 </button>
               )}
               {activeTab !== 'events' && activeTab !== 'targets' && (
