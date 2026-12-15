@@ -3689,6 +3689,86 @@ function App() {
     }
   }, [activeTab, filteredPrograms])
 
+  // Export targets for the currently-selected sport on the targets page
+  const handleExportTargetsPDF = useCallback(async () => {
+    try {
+      const jsPDF = (await import('jspdf')).default
+      const autoTable = (await import('jspdf-autotable')).default
+
+      const sportLabel = targetsSport === 'football' ? 'SELECT FOOTBALL' : 'SELECT BASKETBALL'
+      const priorityOrder = { high: 0, medium: 1, low: 2 }
+      const sorted = [...targetPrograms]
+        .filter(t => !['signed', 'lost'].includes(t.status))
+        .sort((a, b) => (priorityOrder[a.priority] ?? 3) - (priorityOrder[b.priority] ?? 3) || (a.name || '').localeCompare(b.name || ''))
+
+      const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' })
+      const today = new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
+
+      // Header
+      doc.setFillColor(0, 0, 0)
+      doc.rect(0, 0, 297, 20, 'F')
+      doc.setTextColor(229, 0, 164)
+      doc.setFont('helvetica', 'bolditalic')
+      doc.setFontSize(7)
+      doc.text('ADI SEL3CT — CONFIDENTIAL', 10, 8)
+      doc.setTextColor(255, 255, 255)
+      doc.setFontSize(13)
+      doc.text(`${sportLabel} — ACQUISITION TARGETS`, 10, 16)
+      doc.setFont('helvetica', 'normal')
+      doc.setFontSize(7)
+      doc.text(today, 297 - 10, 14, { align: 'right' })
+      doc.text(`${sorted.length} active targets`, 297 - 10, 8, { align: 'right' })
+
+      autoTable(doc, {
+        startY: 23,
+        head: [['School', 'City', 'State', 'Region', 'Priority', 'Status', 'Head Coach', 'Contact', 'Notes']],
+        body: sorted.map(t => [
+          t.name || '',
+          t.city || '',
+          t.state || '',
+          t.region || '',
+          (t.priority || '').toUpperCase(),
+          (t.status || '').replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase()),
+          t.headCoach || '',
+          t.contactEmail || t.contactPhone || '',
+          t.notes || ''
+        ]),
+        styles: { font: 'helvetica', fontSize: 7.5, cellPadding: 2.5, overflow: 'linebreak' },
+        headStyles: { fillColor: [0, 0, 0], textColor: [255, 255, 255], fontStyle: 'bolditalic', fontSize: 7 },
+        alternateRowStyles: { fillColor: [245, 245, 245] },
+        columnStyles: {
+          0: { cellWidth: 40 },
+          1: { cellWidth: 26 },
+          2: { cellWidth: 12 },
+          3: { cellWidth: 22 },
+          4: { cellWidth: 16 },
+          5: { cellWidth: 32 },
+          6: { cellWidth: 34 },
+          7: { cellWidth: 30 },
+          8: { cellWidth: 'auto' }
+        },
+        margin: { left: 10, right: 10 },
+        didDrawPage: (data) => {
+          doc.setFillColor(0, 0, 0)
+          doc.rect(0, 190, 297, 10, 'F')
+          doc.setTextColor(255, 255, 255)
+          doc.setFont('helvetica', 'bolditalic')
+          doc.setFontSize(6)
+          doc.text('ADI SEL3CT — CONFIDENTIAL', 10, 196)
+          doc.setFont('helvetica', 'normal')
+          doc.text(`Page ${data.pageNumber}`, 297 - 10, 196, { align: 'right' })
+        }
+      })
+
+      const filename = `adi-select-${targetsSport}-targets-${new Date().toISOString().split('T')[0]}.pdf`
+      doc.save(filename)
+      toast.success(`Exported ${sorted.length} active ${targetsSport} targets.`)
+    } catch (err) {
+      logger.error('Target export error:', err)
+      toast.error(`Export failed: ${err.message || 'Unknown error'}`)
+    }
+  }, [targetsSport, targetPrograms, toast])
+
   // Export basketball targets + renewals as PDF acquisition guide
   const handleExportTargetsRenewals = useCallback(async () => {
     try {
@@ -4570,6 +4650,15 @@ function App() {
                   ))}
                 </select>
 
+                <button className="td-export-btn" onClick={handleExportTargetsPDF} title="Export targets as PDF">
+                  <svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M4 2h8l4 4v12a1 1 0 01-1 1H4a1 1 0 01-1-1V3a1 1 0 011-1z"/>
+                    <polyline points="12,2 12,6 16,6"/>
+                    <line x1="6" y1="11" x2="14" y2="11"/>
+                    <line x1="6" y1="15" x2="14" y2="15"/>
+                  </svg>
+                  <span>Export</span>
+                </button>
                 {isUserAllowed && (
                   <button className="td-add-btn" onClick={() => setIsTargetFormOpen(true)}>
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">

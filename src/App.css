@@ -8092,6 +8092,30 @@ textarea {
   color: var(--adi-white);
 }
 
+.td-export-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border: 1px solid rgba(255,255,255,0.2);
+  background: transparent;
+  color: rgba(255,255,255,0.7);
+  font-family: var(--font-heading-compressed);
+  font-size: 0.72rem;
+  font-weight: 700;
+  font-style: italic;
+  text-transform: uppercase;
+  letter-spacing: var(--letter-spacing-brand);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.td-export-btn:hover {
+  background: rgba(255,255,255,0.08);
+  color: var(--adi-white);
+  border-color: rgba(255,255,255,0.4);
+}
+
 .td-add-btn {
   display: flex;
   align-items: center;
