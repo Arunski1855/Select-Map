@@ -1067,7 +1067,7 @@ function ReportsModal({ isOpen, onClose, programs, events, sport, allContractDet
     setProgramPage(0)
   }
 
-  const currentYear = new Date().getFullYear()
+  const currentYear = new Date().getFullYear() + 1
 
   const getContractStatus = (programId) => {
     const contract = allContractDetails[programId]
@@ -1781,7 +1781,7 @@ function ContractDashboard({ isOpen, onClose, programs, allContractDetails, spor
 
   if (!isOpen) return null
 
-  const currentYear = new Date().getFullYear()
+  const currentYear = new Date().getFullYear() + 1
 
   const startEdit = (programId, field, currentVal) => {
     setEditingCell({ programId, field })
