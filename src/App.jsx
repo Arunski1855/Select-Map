@@ -1771,14 +1771,39 @@ function BulkEditModal({ isOpen, onClose, programs, onSave, onDelete, sport }) {
 }
 
 // Contract Dashboard Modal Component
-function ContractDashboard({ isOpen, onClose, programs, allContractDetails, sport }) {
+function ContractDashboard({ isOpen, onClose, programs, allContractDetails, sport, onUpdateContract, user }) {
   const [sortCol, setSortCol] = useState('name')
   const [sortDir, setSortDir] = useState('asc')
   const [filterStatus, setFilterStatus] = useState('all') // 'all', 'expiring', 'active', 'none'
+  const [editingCell, setEditingCell] = useState(null) // { programId, field }
+  const [editValue, setEditValue] = useState('')
+  const [savingId, setSavingId] = useState(null)
 
   if (!isOpen) return null
 
   const currentYear = new Date().getFullYear()
+
+  const startEdit = (programId, field, currentVal) => {
+    setEditingCell({ programId, field })
+    setEditValue(currentVal || '')
+  }
+
+  const commitEdit = async (programId, field) => {
+    if (!onUpdateContract) return
+    setSavingId(programId)
+    const existing = allContractDetails[programId] || {}
+    await onUpdateContract(programId, { ...existing, [field]: editValue })
+    setSavingId(null)
+    setEditingCell(null)
+  }
+
+  const toggleExpiring = async (programId, currentlyExpiring) => {
+    if (!onUpdateContract) return
+    setSavingId(programId)
+    const existing = allContractDetails[programId] || {}
+    await onUpdateContract(programId, { ...existing, [`contractExpiring${currentYear}`]: !currentlyExpiring })
+    setSavingId(null)
+  }
 
   const getContractStatus = (contract) => {
     if (!contract) return 'none'
@@ -1911,31 +1936,76 @@ function ContractDashboard({ isOpen, onClose, programs, allContractDetails, spor
               <tr>
                 <th className="cd-th sortable" onClick={() => handleSort('name')}>School <SortIcon col="name" /></th>
                 <th className="cd-th sortable" onClick={() => handleSort('region')}>Region <SortIcon col="region" /></th>
-                <th className="cd-th sortable" onClick={() => handleSort('term')}>Term <SortIcon col="term" /></th>
-                <th className="cd-th sortable" onClick={() => handleSort('travel')}>Travel Stipend <SortIcon col="travel" /></th>
-                <th className="cd-th sortable" onClick={() => handleSort('product')}>Product Allotment <SortIcon col="product" /></th>
-                <th className="cd-th">Incentive Structure</th>
+                <th className="cd-th sortable cd-th-editable" onClick={() => handleSort('term')}>Term <SortIcon col="term" /></th>
+                <th className="cd-th sortable cd-th-editable" onClick={() => handleSort('travel')}>Travel Stipend <SortIcon col="travel" /></th>
+                <th className="cd-th sortable cd-th-editable" onClick={() => handleSort('product')}>Product Allotment <SortIcon col="product" /></th>
+                <th className="cd-th">Incentive</th>
                 <th className="cd-th sortable" onClick={() => handleSort('status')}>Status <SortIcon col="status" /></th>
+                {user && <th className="cd-th cd-th-expiring">Expiring {currentYear}</th>}
               </tr>
             </thead>
             <tbody>
-              {rows.map(({ program, contract, status }) => (
-                <tr key={program.id} className={`cd-row cd-row-${status}`}>
+              {rows.map(({ program, contract, status }) => {
+                const isExpiring = contract?.[`contractExpiring${currentYear}`] || false
+                const isSaving = savingId === program.id
+
+                const EditableCell = ({ field, value, className }) => {
+                  const isEditing = editingCell?.programId === program.id && editingCell?.field === field
+                  if (!user) return <td className={`cd-td ${className || ''}`}>{value || '—'}</td>
+                  return (
+                    <td
+                      className={`cd-td cd-td-editable ${className || ''} ${isEditing ? 'cd-td-editing' : ''}`}
+                      onClick={() => !isEditing && startEdit(program.id, field, value)}
+                    >
+                      {isEditing ? (
+                        <input
+                          className="cd-inline-input"
+                          value={editValue}
+                          autoFocus
+                          onChange={e => setEditValue(e.target.value)}
+                          onBlur={() => commitEdit(program.id, field)}
+                          onKeyDown={e => {
+                            if (e.key === 'Enter') commitEdit(program.id, field)
+                            if (e.key === 'Escape') setEditingCell(null)
+                          }}
+                        />
+                      ) : (
+                        <span className="cd-cell-value">{value || <span className="cd-cell-empty">click to edit</span>}</span>
+                      )}
+                    </td>
+                  )
+                }
+
+                return (
+                <tr key={program.id} className={`cd-row cd-row-${status} ${isSaving ? 'cd-row-saving' : ''}`}>
                   <td className="cd-td cd-td-name">
                     {program.logo && <img src={program.logo} alt="" className="cd-logo" />}
                     <span>{program.name}</span>
                   </td>
                   <td className="cd-td">{program.region || '—'}</td>
-                  <td className="cd-td">{contract?.term || '—'}</td>
-                  <td className="cd-td">{contract?.travelStipend || '—'}</td>
-                  <td className="cd-td">{contract?.productAllotment || '—'}</td>
+                  <EditableCell field="term" value={contract?.term} />
+                  <EditableCell field="travelStipend" value={contract?.travelStipend} />
+                  <EditableCell field="productAllotment" value={contract?.productAllotment} />
                   <td className="cd-td cd-td-incentive">{contract?.incentiveStructure || '—'}</td>
                   <td className="cd-td">{statusLabel(status)}</td>
+                  {user && (
+                    <td className="cd-td cd-td-toggle">
+                      <button
+                        className={`cd-expiring-toggle ${isExpiring ? 'cd-expiring-on' : ''}`}
+                        onClick={() => toggleExpiring(program.id, isExpiring)}
+                        disabled={isSaving}
+                        title={isExpiring ? 'Mark as not expiring' : `Mark as expiring ${currentYear}`}
+                      >
+                        {isExpiring ? '✓' : '—'}
+                      </button>
+                    </td>
+                  )}
                 </tr>
-              ))}
+                )
+              })}
               {rows.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="cd-empty">No programs match the selected filter.</td>
+                  <td colSpan={user ? 8 : 7} className="cd-empty">No programs match the selected filter.</td>
                 </tr>
               )}
             </tbody>
@@ -6075,6 +6145,11 @@ function App() {
         programs={programs}
         allContractDetails={allContractDetails}
         sport={sportKey}
+        user={user}
+        onUpdateContract={async (programId, details) => {
+          const { updateContractDetails } = await import('./firebase')
+          await updateContractDetails(sportKey, programId, details, user?.email)
+        }}
       />
 
       <CompetitorEventsModal

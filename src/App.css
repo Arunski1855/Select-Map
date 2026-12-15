@@ -11157,6 +11157,45 @@ textarea {
 .dark .cd-export-btn { background: #fff; color: #000; border-color: #fff; }
 .dark .cd-export-btn:hover { background: #e5e7eb; }
 
+/* Inline edit cells */
+.cd-th-editable::after { content: ' ✎'; opacity: 0.3; font-size: 0.65em; }
+.cd-td-editable { cursor: pointer; position: relative; }
+.cd-td-editable:hover { background: rgba(229,0,164,0.05); }
+.cd-td-editing { background: rgba(229,0,164,0.08) !important; padding: 0 !important; }
+.cd-inline-input {
+  width: 100%;
+  min-width: 100px;
+  padding: 6px 10px;
+  border: none;
+  border-bottom: 2px solid #E500A4;
+  background: transparent;
+  font-size: 0.82rem;
+  font-family: inherit;
+  color: inherit;
+  outline: none;
+}
+.cd-cell-empty { color: rgba(128,128,128,0.4); font-style: italic; font-size: 0.75rem; }
+.cd-row-saving { opacity: 0.6; pointer-events: none; }
+
+/* Expiring toggle */
+.cd-th-expiring { text-align: center; white-space: nowrap; }
+.cd-td-toggle { text-align: center; }
+.cd-expiring-toggle {
+  width: 28px; height: 20px;
+  border: 1px solid rgba(128,128,128,0.3);
+  background: transparent;
+  color: rgba(128,128,128,0.5);
+  font-size: 0.72rem;
+  cursor: pointer;
+  border-radius: 0;
+  transition: all 0.15s;
+}
+.cd-expiring-toggle.cd-expiring-on {
+  background: #E500A4;
+  border-color: #E500A4;
+  color: #fff;
+}
+
 /* Table */
 .cd-table-wrap {
   overflow: auto;
