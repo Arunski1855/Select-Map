@@ -149,7 +149,7 @@ function DetailPanel({ program: initialProgram, mtZionPrograms, sport, isOpen, o
     productAllotment: '',
     productCoverage: '',
     incentiveStructure: '',
-    contractExpiring2026: false
+    contractExpiring2027: false
   })
   const [contractLoading, setContractLoading] = useState(false)
 
@@ -202,7 +202,7 @@ function DetailPanel({ program: initialProgram, mtZionPrograms, sport, isOpen, o
     setNewFollowerCount('')
     setLinkedEvents([])
     setIsEditingContract(false)
-    setContractForm({ term: '', travelStipend: '', productAllotment: '', productCoverage: '', incentiveStructure: '', contractExpiring2026: false })
+    setContractForm({ term: '', travelStipend: '', productAllotment: '', productCoverage: '', incentiveStructure: '', contractExpiring2027: false })
   }, [program?.id])
 
   useEffect(() => {
@@ -611,14 +611,14 @@ function DetailPanel({ program: initialProgram, mtZionPrograms, sport, isOpen, o
       productAllotment: contractDetails?.productAllotment || '',
       productCoverage: contractDetails?.productCoverage || '',
       incentiveStructure: contractDetails?.incentiveStructure || '',
-      contractExpiring2026: contractDetails?.contractExpiring2026 || false
+      contractExpiring2027: contractDetails?.contractExpiring2027 || false
     })
     setIsEditingContract(true)
   }
 
   const handleCancelContractEdit = () => {
     setIsEditingContract(false)
-    setContractForm({ term: '', travelStipend: '', productAllotment: '', productCoverage: '', incentiveStructure: '', contractExpiring2026: false })
+    setContractForm({ term: '', travelStipend: '', productAllotment: '', productCoverage: '', incentiveStructure: '', contractExpiring2027: false })
   }
 
   const handleSaveContract = async (e) => {
@@ -636,7 +636,7 @@ function DetailPanel({ program: initialProgram, mtZionPrograms, sport, isOpen, o
       if (contractForm.productAllotment !== (oldDetails.productAllotment || '')) changes.push(`Product Allotment: "${oldDetails.productAllotment || '(empty)'}" → "${contractForm.productAllotment || '(empty)'}"`)
       if (contractForm.productCoverage !== (oldDetails.productCoverage || '')) changes.push(`Product Coverage: "${oldDetails.productCoverage || '(none)'}" → "${contractForm.productCoverage || '(none)'}"`)
       if (contractForm.incentiveStructure !== (oldDetails.incentiveStructure || '')) changes.push(`Incentive Structure: "${oldDetails.incentiveStructure || '(empty)'}" → "${contractForm.incentiveStructure || '(empty)'}"`)
-      if (contractForm.contractExpiring2026 !== (oldDetails.contractExpiring2026 || false)) changes.push(`Expiring 2026: ${oldDetails.contractExpiring2026 ? 'Yes' : 'No'} → ${contractForm.contractExpiring2026 ? 'Yes' : 'No'}`)
+      if (contractForm.contractExpiring2027 !== (oldDetails.contractExpiring2027 || false)) changes.push(`Expiring 2027: ${oldDetails.contractExpiring2027 ? 'Yes' : 'No'} → ${contractForm.contractExpiring2027 ? 'Yes' : 'No'}`)
 
       if (changes.length > 0) {
         await addContractHistory(sport, program.id, 'updated', user.email, { changes })
@@ -690,7 +690,7 @@ function DetailPanel({ program: initialProgram, mtZionPrograms, sport, isOpen, o
   const currentYear = new Date().getFullYear()
   const termYears = contractDetails?.term?.match(/\b(20\d{2})\b/g)?.map(Number) || []
   const termEndYear = termYears.length > 0 ? Math.max(...termYears) : null
-  const isContractExpiring = contractDetails?.contractExpiring2026 || termEndYear === currentYear
+  const isContractExpiring = contractDetails?.contractExpiring2027 || termEndYear === currentYear
   const expiringYear = termEndYear === currentYear ? termEndYear : currentYear
 
   const sheetStyle = sheetHeight ? {
@@ -1431,8 +1431,8 @@ function DetailPanel({ program: initialProgram, mtZionPrograms, sport, isOpen, o
                   <label className="contract-checkbox-label">
                     <input
                       type="checkbox"
-                      checked={contractForm.contractExpiring2026}
-                      onChange={e => setContractForm(prev => ({ ...prev, contractExpiring2026: e.target.checked }))}
+                      checked={contractForm.contractExpiring2027}
+                      onChange={e => setContractForm(prev => ({ ...prev, contractExpiring2027: e.target.checked }))}
                     />
                     <span>Flag as expiring this year <span className="contract-checkbox-hint">(auto-detected if term includes {currentYear})</span></span>
                   </label>

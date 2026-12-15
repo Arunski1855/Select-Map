@@ -1809,7 +1809,7 @@ function ContractDashboard({ isOpen, onClose, programs, allContractDetails, spor
     if (!contract) return 'none'
     const termYears = contract.term?.match(/\b(20\d{2})\b/g)?.map(Number) || []
     const termEndYear = termYears.length > 0 ? Math.max(...termYears) : null
-    const isExpiring = contract.contractExpiring2026 || termEndYear === currentYear
+    const isExpiring = contract.contractExpiring2027 || termEndYear === currentYear
     return isExpiring ? 'expiring' : 'active'
   }
 
@@ -2936,7 +2936,7 @@ function App() {
           if (contract) {
             const termYears = contract.term?.match(/\b(20\d{2})\b/g)?.map(Number) || []
             const termEndYear = termYears.length > 0 ? Math.max(...termYears) : null
-            const isExpiring = contract.contractExpiring2026 || termEndYear === currentYear
+            const isExpiring = contract.contractExpiring2027 || termEndYear === currentYear
             contractStatus = isExpiring ? 'expiring' : 'active'
             // Calculate years remaining for gradient
             if (termEndYear) {
