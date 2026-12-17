@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { addRankingMetric } from '../firebase'
 import './AddProgramForm.css'
 import {
@@ -45,6 +45,9 @@ function AddProgramForm({ isOpen, onClose, onAdd, onEdit, sport, editProgram, us
   const [brandGuideName, setBrandGuideName] = useState('')
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState('')
+  const [schoolSuggestions, setSchoolSuggestions] = useState([])
+  const [showSuggestions, setShowSuggestions] = useState(false)
+  const nameSearchTimeout = useRef(null)
 
   const isEditMode = !!editProgram
 
@@ -101,6 +104,51 @@ function AddProgramForm({ isOpen, onClose, onAdd, onEdit, sport, editProgram, us
   const handleInputChange = (e) => {
     const { name, value } = e.target
     setFormData(prev => ({ ...prev, [name]: value }))
+  }
+
+  const handleNameChange = (e) => {
+    const value = e.target.value
+    setFormData(prev => ({ ...prev, name: value }))
+    if (nameSearchTimeout.current) clearTimeout(nameSearchTimeout.current)
+    if (value.length < 3) {
+      setSchoolSuggestions([])
+      setShowSuggestions(false)
+      return
+    }
+    nameSearchTimeout.current = setTimeout(async () => {
+      try {
+        const res = await fetch(
+          `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(value)}&limit=10&countrycodes=us,ca&addressdetails=1`
+        )
+        const data = await res.json()
+        const suggestions = data
+          .filter(r => r.name)
+          .map(r => {
+            const addr = r.address || {}
+            const city = addr.city || addr.town || addr.village || addr.municipality || addr.county || ''
+            const stateObj = US_STATES.find(s => s.name === addr.state)
+            const stateAbbr = stateObj?.abbr || addr.state_code || ''
+            return { name: r.name, city, stateAbbr }
+          })
+          .filter(s => s.city || s.stateAbbr)
+        setSchoolSuggestions(suggestions)
+        setShowSuggestions(suggestions.length > 0)
+      } catch {
+        // silent fail — user can still type manually
+      }
+    }, 400)
+  }
+
+  const handleSuggestionSelect = (s) => {
+    setFormData(prev => ({
+      ...prev,
+      name: s.name,
+      city: s.city || prev.city,
+      state: s.stateAbbr || prev.state,
+      region: s.stateAbbr ? determineRegion(s.stateAbbr) : prev.region
+    }))
+    setShowSuggestions(false)
+    setSchoolSuggestions([])
   }
 
   const handleStateChange = (e) => {
@@ -351,16 +399,35 @@ function AddProgramForm({ isOpen, onClose, onAdd, onEdit, sport, editProgram, us
         )}
 
         <form onSubmit={handleSubmit}>
-          <div className="form-group">
+          <div className="form-group school-search-group">
             <label htmlFor="name">Program Name *</label>
             <input
               type="text"
               id="name"
               name="name"
               value={formData.name}
-              onChange={handleInputChange}
+              onChange={handleNameChange}
               placeholder={placeholders.name}
+              autoComplete="off"
+              onBlur={() => setTimeout(() => setShowSuggestions(false), 200)}
+              onFocus={() => schoolSuggestions.length > 0 && setShowSuggestions(true)}
             />
+            {showSuggestions && schoolSuggestions.length > 0 && (
+              <div className="school-suggestions">
+                {schoolSuggestions.map((s, i) => (
+                  <div
+                    key={i}
+                    className="school-suggestion-item"
+                    onMouseDown={() => handleSuggestionSelect(s)}
+                  >
+                    <span className="suggestion-name">{s.name}</span>
+                    {(s.city || s.stateAbbr) && (
+                      <span className="suggestion-loc">{[s.city, s.stateAbbr].filter(Boolean).join(', ')}</span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="form-row">
