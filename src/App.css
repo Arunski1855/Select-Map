@@ -8136,6 +8136,11 @@ textarea {
 
 .td-add-btn:hover {
   background: var(--adi-magenta-light);
+
+/* Mobile FAB — hidden on desktop */
+.td-fab {
+  display: none;
+}
 }
 
 /* KPI Bar */
@@ -9171,6 +9176,29 @@ textarea {
   .td-header-right {
     justify-content: center;
     flex-wrap: wrap;
+  }
+
+  .td-fab {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: fixed;
+    bottom: 24px;
+    right: 20px;
+    width: 56px;
+    height: 56px;
+    background: var(--adi-magenta);
+    color: #fff;
+    border: none;
+    border-radius: 50%;
+    box-shadow: 0 4px 16px rgba(229, 0, 164, 0.5);
+    cursor: pointer;
+    z-index: 1000;
+    transition: background 0.2s, transform 0.15s;
+  }
+  .td-fab:active {
+    background: var(--adi-magenta-light);
+    transform: scale(0.94);
   }
 
   .td-kpi-bar {
