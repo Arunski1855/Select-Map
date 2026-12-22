@@ -95,62 +95,85 @@ function AddTargetForm({ isOpen, onClose, onAdd, onEdit, sport, editTarget }) {
     setError('')
   }
 
-  // ── Address lookup ────────────────────────────────────────────────────────
-  const [lookupMode, setLookupMode] = useState('name') // 'name' | 'address'
+  // ── Address / URL lookup ──────────────────────────────────────────────────
+  const [lookupMode, setLookupMode] = useState('name') // 'name' | 'address' | 'url'
   const [addressQuery, setAddressQuery] = useState('')
   const [addressSearching, setAddressSearching] = useState(false)
-  const [addressResult, setAddressResult] = useState(null) // { name, city, state, lat, lon } | null
+  const [addressResult, setAddressResult] = useState(null)
   const [addressError, setAddressError] = useState('')
   const addressTimer = useRef(null)
+
+  // Parse city/state/zip directly from a typed US address string
+  const parseAddressLocally = (addr) => {
+    // Match "City, ST 12345" or "City, ST" at the end
+    const m = addr.match(/,\s*([^,]+?),\s*([A-Za-z]{2})\s*(\d{5})?/)
+    if (m) {
+      const city = m[1].trim()
+      const state = resolveState(m[2].trim().toUpperCase())
+      return state ? { city, state } : null
+    }
+    return null
+  }
 
   const searchByAddress = (addr) => {
     if (addressTimer.current) clearTimeout(addressTimer.current)
     setAddressError('')
     setAddressResult(null)
-    if (!addr || addr.length < 10) return
+    if (!addr || addr.length < 8) return
+
+    // Immediately parse city/state from the string so user always has a fallback
+    const parsed = parseAddressLocally(addr)
+
     setAddressSearching(true)
     addressTimer.current = setTimeout(async () => {
       try {
         const q = encodeURIComponent(addr)
-        // Forward geocode the address to get lat/lon
         const geoRes = await fetch(
           `https://nominatim.openstreetmap.org/search?format=json&q=${q}&limit=1&addressdetails=1&countrycodes=us,ca`,
           { headers: { 'User-Agent': 'AdidasSelectMap/1.0' } }
         ).then(r => r.json())
 
-        if (!geoRes?.[0]) {
-          setAddressError('Address not found — check the address and try again.')
+        let lat, lon, city, state
+        if (geoRes?.[0]) {
+          lat = geoRes[0].lat; lon = geoRes[0].lon
+          const a = geoRes[0].address || {}
+          city = a.city || a.town || a.village || a.hamlet || a.municipality || a.county || parsed?.city || ''
+          state = resolveState(a.state || '') || parsed?.state || ''
+        } else if (parsed) {
+          // Geocoding failed for rural address — fall back to local parse + geocode city/state
+          city = parsed.city; state = parsed.state
+          const fallbackRes = await fetch(
+            `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(`${city}, ${state}, USA`)}&limit=1`,
+            { headers: { 'User-Agent': 'AdidasSelectMap/1.0' } }
+          ).then(r => r.json()).catch(() => [])
+          if (fallbackRes?.[0]) { lat = fallbackRes[0].lat; lon = fallbackRes[0].lon }
+        } else {
+          setAddressError('Could not parse this address. Try format: Street, City, ST 12345')
           setAddressSearching(false)
           return
         }
 
-        const { lat, lon } = geoRes[0]
-        const addrDetail = geoRes[0].address || {}
+        // Search for schools near the resolved location
+        let schoolName = ''
+        if (lat && lon) {
+          const nearby = await fetch(
+            `https://nominatim.openstreetmap.org/search?format=json&q=school&limit=5&addressdetails=1&countrycodes=us,ca&viewbox=${parseFloat(lon)-0.05},${parseFloat(lat)+0.05},${parseFloat(lon)+0.05},${parseFloat(lat)-0.05}&bounded=1`,
+            { headers: { 'User-Agent': 'AdidasSelectMap/1.0' } }
+          ).then(r => r.json()).catch(() => [])
+          if (nearby?.length > 0) schoolName = nearby[0].name || ''
+        }
 
-        // Reverse geocode nearby schools
-        const nearbyRes = await fetch(
-          `https://nominatim.openstreetmap.org/search?format=json&q=school&limit=10&addressdetails=1&countrycodes=us,ca&viewbox=${parseFloat(lon)-0.03},${parseFloat(lat)+0.03},${parseFloat(lon)+0.03},${parseFloat(lat)-0.03}&bounded=1`,
-          { headers: { 'User-Agent': 'AdidasSelectMap/1.0' } }
-        ).then(r => r.json())
-
-        const city = addrDetail.city || addrDetail.town || addrDetail.village || addrDetail.municipality || addrDetail.county || ''
-        const state = resolveState(addrDetail.state || '')
-
-        if (nearbyRes?.length > 0) {
-          // Pick the closest school result
-          const school = nearbyRes[0]
-          const schoolAddr = school.address || {}
-          const schoolCity = schoolAddr.city || schoolAddr.town || schoolAddr.village || schoolAddr.municipality || city
-          const schoolState = resolveState(schoolAddr.state || state)
-          const schoolName = school.name || school.display_name?.split(',')[0]?.trim() || ''
-          setAddressResult({ name: schoolName, city: schoolCity, state: schoolState, lat: school.lat, lon: school.lon })
-        } else {
-          setAddressError(`No school found near that address. City/state found: ${city}, ${state} — you can fill in the name manually.`)
-          // Still populate city/state so it's not wasted
-          setAddressResult({ name: '', city, state, lat, lon })
+        setAddressResult({ name: schoolName, city, state, lat, lon, fromAddress: addr })
+        if (!schoolName) {
+          setAddressError(`School name not found near this address. City/state filled in — enter the school name manually.`)
         }
       } catch {
-        setAddressError('Could not look up address — check your connection and try again.')
+        if (parsed) {
+          setAddressResult({ name: '', city: parsed.city, state: parsed.state, fromAddress: addr })
+          setAddressError('Geocoding failed. City/state parsed from address — enter the school name manually.')
+        } else {
+          setAddressError('Could not look up this address. Check your connection and try again.')
+        }
       } finally {
         setAddressSearching(false)
       }
@@ -169,6 +192,116 @@ function AddTargetForm({ isOpen, onClose, onAdd, onEdit, sport, editTarget }) {
     setAddressQuery('')
     setAddressResult(null)
     setAddressError('')
+  }
+
+  // ── URL / MaxPreps auto-fill ──────────────────────────────────────────────
+  const [urlQuery, setUrlQuery] = useState('')
+  const [urlSearching, setUrlSearching] = useState(false)
+  const [urlResult, setUrlResult] = useState(null)
+  const [urlError, setUrlError] = useState('')
+
+  const slugToTitle = (slug) =>
+    slug.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase())
+
+  const parseMaxPrepsUrl = (url) => {
+    // https://www.maxpreps.com/[state-abbr]/[city-slug]/[school-slug]/
+    // https://www.maxpreps.com/[state-abbr]/[city-slug]/[school-slug]-[sport]/
+    const m = url.match(/maxpreps\.com\/([a-z]{2})\/([^/]+)\/([^/?#]+)/)
+    if (!m) return null
+    const stateAbbr = m[1].toUpperCase()
+    const city = slugToTitle(m[2])
+    const schoolSlug = m[3].replace(/-basketball$|-football$|-soccer$|-baseball$|-volleyball$|-softball$|-track$|-cross-country$|-wrestling$|-tennis$|-golf$|-lacrosse$|-swimming$|-gymnastics$/, '')
+    const name = slugToTitle(schoolSlug)
+    return { name, city, state: stateAbbr }
+  }
+
+  const fetchUrlInfo = async (rawUrl) => {
+    setUrlError('')
+    setUrlResult(null)
+    if (!rawUrl || rawUrl.length < 10) return
+    setUrlSearching(true)
+    try {
+      let url = rawUrl.trim()
+      if (!url.startsWith('http')) url = 'https://' + url
+
+      // MaxPreps: parse URL structure directly (no fetch needed)
+      if (url.includes('maxpreps.com')) {
+        const parsed = parseMaxPrepsUrl(url)
+        if (parsed) {
+          // Try to fetch the page for contact/coach info
+          let extra = {}
+          try {
+            const proxyUrl = `https://api.allorigins.win/get?url=${encodeURIComponent(url)}`
+            const html = await fetch(proxyUrl).then(r => r.json()).then(d => d.contents || '')
+            const coachM = html.match(/Head Coach[^>]*>([^<]{3,60})</)
+            if (coachM) extra.headCoach = coachM[1].trim()
+            const phoneM = html.match(/(\(\d{3}\)\s*\d{3}[-.\s]\d{4}|\d{3}[-.\s]\d{3}[-.\s]\d{4})/)
+            if (phoneM) extra.contactPhone = phoneM[1].trim()
+            const emailM = html.match(/([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/)
+            if (emailM) extra.contactEmail = emailM[1].trim()
+          } catch { /* proxy failed, still use URL-parsed data */ }
+          setUrlResult({ ...parsed, ...extra, sourceUrl: url })
+          return
+        }
+      }
+
+      // Generic school site: fetch og:tags / title / contact clues
+      const proxyUrl = `https://api.allorigins.win/get?url=${encodeURIComponent(url)}`
+      const html = await fetch(proxyUrl).then(r => r.json()).then(d => d.contents || '')
+      if (!html) throw new Error('empty')
+
+      const getTag = (prop) => {
+        const m = html.match(new RegExp(`(?:property|name)=["']${prop}["'][^>]*content=["']([^"']+)["']`))
+          || html.match(new RegExp(`content=["']([^"']+)["'][^>]*(?:property|name)=["']${prop}["']`))
+        return m ? m[1].trim() : ''
+      }
+      const titleM = html.match(/<title[^>]*>([^<]+)<\/title>/)
+      const name = getTag('og:title') || (titleM ? titleM[1].split('|')[0].split('-')[0].trim() : '')
+      const description = getTag('og:description') || ''
+      const cityStateM = (name + ' ' + description + ' ' + html).match(/([A-Z][a-z]+(?:\s[A-Z][a-z]+)*),\s*([A-Z]{2})\b/)
+      const city = cityStateM ? cityStateM[1] : ''
+      const state = cityStateM ? resolveState(cityStateM[2]) : ''
+      const phoneM = html.match(/(\(\d{3}\)\s*\d{3}[-.\s]\d{4}|\d{3}[-.\s]\d{3}[-.\s]\d{4})/)
+      const emailM = html.match(/([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/)
+      const coachM = html.match(/(?:head coach|athletic director)[:\s]*([A-Z][a-z]+ [A-Z][a-z]+)/i)
+      const websiteM = html.match(/<link[^>]+rel=["']canonical["'][^>]+href=["']([^"']+)["']/)
+
+      if (!name && !city) {
+        setUrlError('Could not extract info from this page. Try a MaxPreps URL or the school\'s official site.')
+        return
+      }
+
+      setUrlResult({
+        name, city, state,
+        contactPhone: phoneM ? phoneM[1] : '',
+        contactEmail: emailM ? emailM[1] : '',
+        headCoach: coachM ? coachM[1] : '',
+        website: websiteM ? websiteM[1] : url,
+        sourceUrl: url,
+      })
+    } catch {
+      setUrlError('Could not read this page. Try a MaxPreps URL — it works best.')
+    } finally {
+      setUrlSearching(false)
+    }
+  }
+
+  const applyUrl = () => {
+    if (!urlResult) return
+    setFormData(prev => ({
+      ...prev,
+      name: urlResult.name || prev.name,
+      city: urlResult.city || prev.city,
+      state: urlResult.state || prev.state,
+      region: determineRegion(urlResult.state || prev.state),
+      headCoach: urlResult.headCoach || prev.headCoach,
+      contactPhone: urlResult.contactPhone || prev.contactPhone,
+      contactEmail: urlResult.contactEmail || prev.contactEmail,
+      website: urlResult.website || prev.website,
+    }))
+    setUrlQuery('')
+    setUrlResult(null)
+    setUrlError('')
   }
   // ── School lookup (same logic as AddProgramForm) ──────────────────────────
   const parseStateHint = (query) => {
@@ -358,16 +491,18 @@ function AddTargetForm({ isOpen, onClose, onAdd, onEdit, sport, editTarget }) {
             {!isEditMode && (
               <div className="school-lookup">
                 <div className="school-lookup-mode-toggle">
-                  <button
-                    type="button"
-                    className={`school-mode-btn${lookupMode === 'name' ? ' active' : ''}`}
-                    onClick={() => { setLookupMode('name'); setAddressQuery(''); setAddressResult(null); setAddressError('') }}
-                  >By Name</button>
-                  <button
-                    type="button"
-                    className={`school-mode-btn${lookupMode === 'address' ? ' active' : ''}`}
-                    onClick={() => { setLookupMode('address'); setSchoolQuery(''); setSchoolResults([]); setSchoolConfirm(null) }}
-                  >By Address</button>
+                  <button type="button" className={`school-mode-btn${lookupMode === 'name' ? ' active' : ''}`}
+                    onClick={() => { setLookupMode('name'); setAddressQuery(''); setAddressResult(null); setAddressError(''); setUrlQuery(''); setUrlResult(null); setUrlError('') }}>
+                    By Name
+                  </button>
+                  <button type="button" className={`school-mode-btn${lookupMode === 'address' ? ' active' : ''}`}
+                    onClick={() => { setLookupMode('address'); setSchoolQuery(''); setSchoolResults([]); setSchoolConfirm(null); setUrlQuery(''); setUrlResult(null); setUrlError('') }}>
+                    By Address
+                  </button>
+                  <button type="button" className={`school-mode-btn${lookupMode === 'url' ? ' active' : ''}`}
+                    onClick={() => { setLookupMode('url'); setSchoolQuery(''); setSchoolResults([]); setSchoolConfirm(null); setAddressQuery(''); setAddressResult(null); setAddressError('') }}>
+                    By URL
+                  </button>
                 </div>
 
                 {lookupMode === 'name' && (
@@ -421,20 +556,56 @@ function AddTargetForm({ isOpen, onClose, onAdd, onEdit, sport, editTarget }) {
                       />
                       {addressSearching && <span className="school-lookup-spinner" />}
                     </div>
-                    {addressError && (
-                      <div className="school-no-results">{addressError}</div>
-                    )}
-                    {addressResult && !addressError && (
+                    {addressError && <div className="school-no-results">{addressError}</div>}
+                    {addressResult && (
                       <div className="school-confirm">
                         <span className="school-confirm-text">
                           {addressResult.name
                             ? <>Found <strong>{addressResult.name}</strong> in {addressResult.city}, {addressResult.state}</>
-                            : <>No school name found — city/state: <strong>{addressResult.city}, {addressResult.state}</strong></>
+                            : <>City/state from address: <strong>{addressResult.city}, {addressResult.state}</strong> — enter school name manually after</>
                           }
                         </span>
                         <div className="school-confirm-actions">
-                          <button type="button" className="school-confirm-yes" onClick={applyAddress}>Use this</button>
-                          <button type="button" className="school-confirm-no" onClick={() => { setAddressResult(null); setAddressQuery('') }}>Clear</button>
+                          <button type="button" className="school-confirm-yes" onClick={applyAddress}>
+                            {addressResult.name ? 'Use this' : 'Fill city/state'}
+                          </button>
+                          <button type="button" className="school-confirm-no" onClick={() => { setAddressResult(null); setAddressQuery(''); setAddressError('') }}>Clear</button>
+                        </div>
+                      </div>
+                    )}
+                  </>
+                )}
+
+                {lookupMode === 'url' && (
+                  <>
+                    <div className="school-lookup-hint">Paste a MaxPreps page, school website, or any page with school info.</div>
+                    <div className="school-lookup-row">
+                      <input
+                        type="url"
+                        className="school-lookup-input"
+                        placeholder="https://www.maxpreps.com/va/mouth-of-wilson/oak-hill-academy/"
+                        value={urlQuery}
+                        onChange={e => setUrlQuery(e.target.value)}
+                        onBlur={e => fetchUrlInfo(e.target.value)}
+                      />
+                      {urlSearching && <span className="school-lookup-spinner" />}
+                    </div>
+                    {!urlSearching && urlQuery.length > 10 && !urlResult && !urlError && (
+                      <button type="button" className="school-confirm-yes" style={{marginTop:8}} onClick={() => fetchUrlInfo(urlQuery)}>Look up</button>
+                    )}
+                    {urlError && <div className="school-no-results">{urlError}</div>}
+                    {urlResult && (
+                      <div className="school-confirm">
+                        <div className="school-confirm-text">
+                          <strong>{urlResult.name || '(name not found)'}</strong>
+                          {urlResult.city && <> · {urlResult.city}{urlResult.state ? `, ${urlResult.state}` : ''}</>}
+                          {urlResult.headCoach && <div style={{fontSize:'0.75rem',marginTop:3,opacity:0.7}}>Coach: {urlResult.headCoach}</div>}
+                          {urlResult.contactPhone && <div style={{fontSize:'0.75rem',opacity:0.7}}>Phone: {urlResult.contactPhone}</div>}
+                          {urlResult.contactEmail && <div style={{fontSize:'0.75rem',opacity:0.7}}>Email: {urlResult.contactEmail}</div>}
+                        </div>
+                        <div className="school-confirm-actions">
+                          <button type="button" className="school-confirm-yes" onClick={applyUrl}>Fill form</button>
+                          <button type="button" className="school-confirm-no" onClick={() => { setUrlResult(null); setUrlQuery(''); setUrlError('') }}>Clear</button>
                         </div>
                       </div>
                     )}

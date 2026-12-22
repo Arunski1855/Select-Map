@@ -886,6 +886,13 @@ input[type="file"]::file-selector-button:hover {
   color: rgba(255,255,255,0.7);
 }
 
+.school-lookup-hint {
+  font-size: 0.75rem;
+  color: rgba(255,255,255,0.35);
+  margin-bottom: 8px;
+  font-style: italic;
+}
+
 /* ── Target form ── */
 .target-form-content { max-width: 600px; }
 .target-form-content h2 { margin-bottom: 0; }
