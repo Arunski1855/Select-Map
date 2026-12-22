@@ -857,6 +857,35 @@ input[type="file"]::file-selector-button:hover {
   font-style: italic;
 }
 
+/* ── Lookup mode toggle ── */
+.school-lookup-mode-toggle {
+  display: flex;
+  gap: 0;
+  margin-bottom: 10px;
+  border: 1px solid rgba(255,255,255,0.15);
+}
+.school-mode-btn {
+  flex: 1;
+  padding: 7px 0;
+  background: transparent;
+  border: none;
+  color: rgba(255,255,255,0.4);
+  font-family: var(--font-heading-compressed, sans-serif);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+.school-mode-btn.active {
+  background: rgba(229,0,164,0.15);
+  color: #E500A4;
+}
+.school-mode-btn:hover:not(.active) {
+  color: rgba(255,255,255,0.7);
+}
+
 /* ── Target form ── */
 .target-form-content { max-width: 600px; }
 .target-form-content h2 { margin-bottom: 0; }

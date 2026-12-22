@@ -95,6 +95,81 @@ function AddTargetForm({ isOpen, onClose, onAdd, onEdit, sport, editTarget }) {
     setError('')
   }
 
+  // ── Address lookup ────────────────────────────────────────────────────────
+  const [lookupMode, setLookupMode] = useState('name') // 'name' | 'address'
+  const [addressQuery, setAddressQuery] = useState('')
+  const [addressSearching, setAddressSearching] = useState(false)
+  const [addressResult, setAddressResult] = useState(null) // { name, city, state, lat, lon } | null
+  const [addressError, setAddressError] = useState('')
+  const addressTimer = useRef(null)
+
+  const searchByAddress = (addr) => {
+    if (addressTimer.current) clearTimeout(addressTimer.current)
+    setAddressError('')
+    setAddressResult(null)
+    if (!addr || addr.length < 10) return
+    setAddressSearching(true)
+    addressTimer.current = setTimeout(async () => {
+      try {
+        const q = encodeURIComponent(addr)
+        // Forward geocode the address to get lat/lon
+        const geoRes = await fetch(
+          `https://nominatim.openstreetmap.org/search?format=json&q=${q}&limit=1&addressdetails=1&countrycodes=us,ca`,
+          { headers: { 'User-Agent': 'AdidasSelectMap/1.0' } }
+        ).then(r => r.json())
+
+        if (!geoRes?.[0]) {
+          setAddressError('Address not found — check the address and try again.')
+          setAddressSearching(false)
+          return
+        }
+
+        const { lat, lon } = geoRes[0]
+        const addrDetail = geoRes[0].address || {}
+
+        // Reverse geocode nearby schools
+        const nearbyRes = await fetch(
+          `https://nominatim.openstreetmap.org/search?format=json&q=school&limit=10&addressdetails=1&countrycodes=us,ca&viewbox=${parseFloat(lon)-0.03},${parseFloat(lat)+0.03},${parseFloat(lon)+0.03},${parseFloat(lat)-0.03}&bounded=1`,
+          { headers: { 'User-Agent': 'AdidasSelectMap/1.0' } }
+        ).then(r => r.json())
+
+        const city = addrDetail.city || addrDetail.town || addrDetail.village || addrDetail.municipality || addrDetail.county || ''
+        const state = resolveState(addrDetail.state || '')
+
+        if (nearbyRes?.length > 0) {
+          // Pick the closest school result
+          const school = nearbyRes[0]
+          const schoolAddr = school.address || {}
+          const schoolCity = schoolAddr.city || schoolAddr.town || schoolAddr.village || schoolAddr.municipality || city
+          const schoolState = resolveState(schoolAddr.state || state)
+          const schoolName = school.name || school.display_name?.split(',')[0]?.trim() || ''
+          setAddressResult({ name: schoolName, city: schoolCity, state: schoolState, lat: school.lat, lon: school.lon })
+        } else {
+          setAddressError(`No school found near that address. City/state found: ${city}, ${state} — you can fill in the name manually.`)
+          // Still populate city/state so it's not wasted
+          setAddressResult({ name: '', city, state, lat, lon })
+        }
+      } catch {
+        setAddressError('Could not look up address — check your connection and try again.')
+      } finally {
+        setAddressSearching(false)
+      }
+    }, 700)
+  }
+
+  const applyAddress = () => {
+    if (!addressResult) return
+    setFormData(prev => ({
+      ...prev,
+      name: addressResult.name || prev.name,
+      city: addressResult.city || prev.city,
+      state: addressResult.state || prev.state,
+      region: determineRegion(addressResult.state || prev.state),
+    }))
+    setAddressQuery('')
+    setAddressResult(null)
+    setAddressError('')
+  }
   // ── School lookup (same logic as AddProgramForm) ──────────────────────────
   const parseStateHint = (query) => {
     const trimmed = query.trim()
@@ -282,40 +357,88 @@ function AddTargetForm({ isOpen, onClose, onAdd, onEdit, sport, editTarget }) {
             {/* School lookup */}
             {!isEditMode && (
               <div className="school-lookup">
-                <label className="school-lookup-label">Auto-fill from School Name</label>
-                <div className="school-lookup-row">
-                  <input
-                    type="text"
-                    className="school-lookup-input"
-                    placeholder={sport === 'football' || sport === 'sterling' ? 'e.g. Duncanville, TX' : 'e.g. Oak Hill Academy, VA'}
-                    value={schoolQuery}
-                    onChange={e => { setSchoolQuery(e.target.value); searchSchool(e.target.value) }}
-                  />
-                  {schoolSearching && <span className="school-lookup-spinner" />}
+                <div className="school-lookup-mode-toggle">
+                  <button
+                    type="button"
+                    className={`school-mode-btn${lookupMode === 'name' ? ' active' : ''}`}
+                    onClick={() => { setLookupMode('name'); setAddressQuery(''); setAddressResult(null); setAddressError('') }}
+                  >By Name</button>
+                  <button
+                    type="button"
+                    className={`school-mode-btn${lookupMode === 'address' ? ' active' : ''}`}
+                    onClick={() => { setLookupMode('address'); setSchoolQuery(''); setSchoolResults([]); setSchoolConfirm(null) }}
+                  >By Address</button>
                 </div>
-                {schoolNoResults && !schoolSearching && schoolQuery.length >= 3 && schoolResults.length === 0 && !schoolConfirm && (
-                  <div className="school-no-results">No results — try a shorter name or city only</div>
-                )}
-                {schoolResults.length > 0 && (
-                  <div className="school-lookup-results">
-                    {schoolResults.map((r, i) => (
-                      <button key={i} type="button" className="school-lookup-result" onClick={() => confirmSchool(r)}>
-                        <span className="school-result-name">{r.name}</span>
-                        <span className="school-result-location">{r.city}{r.state ? `, ${r.state}` : ''}</span>
-                      </button>
-                    ))}
-                  </div>
-                )}
-                {schoolConfirm && (
-                  <div className="school-confirm">
-                    <span className="school-confirm-text">
-                      Is this <strong>{schoolConfirm.name}</strong> in {schoolConfirm.city}, {schoolConfirm.state}?
-                    </span>
-                    <div className="school-confirm-actions">
-                      <button type="button" className="school-confirm-yes" onClick={applySchool}>Yes, fill form</button>
-                      <button type="button" className="school-confirm-no" onClick={() => setSchoolConfirm(null)}>No</button>
+
+                {lookupMode === 'name' && (
+                  <>
+                    <div className="school-lookup-row">
+                      <input
+                        type="text"
+                        className="school-lookup-input"
+                        placeholder={sport === 'football' || sport === 'sterling' ? 'e.g. Duncanville, TX' : 'e.g. Oak Hill Academy, VA'}
+                        value={schoolQuery}
+                        onChange={e => { setSchoolQuery(e.target.value); searchSchool(e.target.value) }}
+                      />
+                      {schoolSearching && <span className="school-lookup-spinner" />}
                     </div>
-                  </div>
+                    {schoolNoResults && !schoolSearching && schoolQuery.length >= 3 && schoolResults.length === 0 && !schoolConfirm && (
+                      <div className="school-no-results">No results — try a shorter name or city only</div>
+                    )}
+                    {schoolResults.length > 0 && (
+                      <div className="school-lookup-results">
+                        {schoolResults.map((r, i) => (
+                          <button key={i} type="button" className="school-lookup-result" onClick={() => confirmSchool(r)}>
+                            <span className="school-result-name">{r.name}</span>
+                            <span className="school-result-location">{r.city}{r.state ? `, ${r.state}` : ''}</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    {schoolConfirm && (
+                      <div className="school-confirm">
+                        <span className="school-confirm-text">
+                          Is this <strong>{schoolConfirm.name}</strong> in {schoolConfirm.city}, {schoolConfirm.state}?
+                        </span>
+                        <div className="school-confirm-actions">
+                          <button type="button" className="school-confirm-yes" onClick={applySchool}>Yes, fill form</button>
+                          <button type="button" className="school-confirm-no" onClick={() => setSchoolConfirm(null)}>No</button>
+                        </div>
+                      </div>
+                    )}
+                  </>
+                )}
+
+                {lookupMode === 'address' && (
+                  <>
+                    <div className="school-lookup-row">
+                      <input
+                        type="text"
+                        className="school-lookup-input"
+                        placeholder="e.g. 2635 Oak Hill Rd, Mouth of Wilson, VA 24363"
+                        value={addressQuery}
+                        onChange={e => { setAddressQuery(e.target.value); searchByAddress(e.target.value) }}
+                      />
+                      {addressSearching && <span className="school-lookup-spinner" />}
+                    </div>
+                    {addressError && (
+                      <div className="school-no-results">{addressError}</div>
+                    )}
+                    {addressResult && !addressError && (
+                      <div className="school-confirm">
+                        <span className="school-confirm-text">
+                          {addressResult.name
+                            ? <>Found <strong>{addressResult.name}</strong> in {addressResult.city}, {addressResult.state}</>
+                            : <>No school name found — city/state: <strong>{addressResult.city}, {addressResult.state}</strong></>
+                          }
+                        </span>
+                        <div className="school-confirm-actions">
+                          <button type="button" className="school-confirm-yes" onClick={applyAddress}>Use this</button>
+                          <button type="button" className="school-confirm-no" onClick={() => { setAddressResult(null); setAddressQuery('') }}>Clear</button>
+                        </div>
+                      </div>
+                    )}
+                  </>
                 )}
               </div>
             )}
