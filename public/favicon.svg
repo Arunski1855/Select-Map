@@ -1,8 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 50">
-  <!-- ADI SELECT 3-bar mark — upright parallelograms, ascending left to right -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 70 60">
   <g fill="#000000">
-    <polygon points="8,42 16,42 20,8 12,8"/>
-    <polygon points="22,42 30,42 34,8 26,8"/>
-    <polygon points="36,42 44,42 48,8 40,8"/>
+    <polygon points="5,57 15,57 21,37 11,37"/>
+    <polygon points="21,57 31,57 42,20 32,20"/>
+    <polygon points="37,57 47,57 64,2 54,2"/>
   </g>
 </svg>
