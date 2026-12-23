@@ -1054,8 +1054,8 @@ function ReportsModal({ isOpen, onClose, programs, events, sport, allContractDet
       case 'location': return `${item.state || ''},${item.city || ''}`
       case 'region': return item.region || ''
       case 'level': {
-        const levelOrder = { 'Gold': 0, 'Silver': 1, 'Bronze': 2, 'Regional': 3 }
-        return levelOrder[item.level] ?? 4
+        const levelOrder = { 'Sel3ct': 0, 'Stripes': 1, 'Regional': 2, 'Gold': 3, 'Silver': 4, 'Bronze': 5 }
+        return levelOrder[item.level] ?? 6
       }
       case 'conference': return item.conference || ''
       case 'coach': return item.headCoach || ''
@@ -1201,7 +1201,7 @@ function ReportsModal({ isOpen, onClose, programs, events, sport, allContractDet
 
               <h3>Programs by Level</h3>
               <div className="report-level-breakdown">
-                {['Gold', 'Silver', 'Bronze', 'Regional'].map(level => {
+                {['Sel3ct', 'Stripes', 'Regional', 'Gold', 'Silver', 'Bronze'].map(level => {
                   const count = filtered.filter(p => p.level === level).length
                   if (count === 0) return null
                   return (

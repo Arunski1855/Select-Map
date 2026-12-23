@@ -164,6 +164,11 @@
   border-radius: 0;
 }
 
+.tdp-badge-allschool {
+  background: #E500A4;
+  letter-spacing: 0.12em;
+}
+
 /* Status quick-change dropdown */
 .tdp-status-row {
   padding: 0 12px 10px;
