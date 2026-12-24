@@ -1353,3 +1353,125 @@
     display: flex;
   }
 }
+
+/* ─── Attachment UI ───────────────────── */
+.tdp-attach-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.tdp-attach-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: transparent;
+  border: 1px solid #333;
+  color: #ccc;
+  font-family: 'adidas FG Compressed', 'Barlow Condensed', Arial, sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 6px 12px;
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s;
+}
+
+.tdp-attach-btn:hover {
+  border-color: #E500A4;
+  color: #fff;
+}
+
+.tdp-attach-icon {
+  font-size: 13px;
+}
+
+.tdp-attach-hint {
+  font-family: 'adidas FG Compressed', 'Barlow Condensed', Arial, sans-serif;
+  font-size: 10px;
+  color: #555;
+  letter-spacing: 0.04em;
+}
+
+.tdp-attach-error {
+  margin-top: 4px;
+  font-family: 'adidas FG Compressed', 'Barlow Condensed', Arial, sans-serif;
+  font-size: 11px;
+  color: #E500A4;
+  letter-spacing: 0.04em;
+}
+
+.tdp-attach-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.tdp-attach-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: #111;
+  border: 1px solid #2a2a2a;
+  padding: 4px 8px;
+  font-family: 'adidas FG Compressed', 'Barlow Condensed', Arial, sans-serif;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: #ccc;
+  max-width: 200px;
+}
+
+.tdp-attach-chip--saved {
+  border-color: #1a1a1a;
+  background: #0d0d0d;
+}
+
+.tdp-attach-chip--pending {
+  border-color: #2a2a0a;
+  background: #111100;
+  color: #888;
+}
+
+.tdp-attach-chip-icon {
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+.tdp-attach-chip-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 120px;
+}
+
+.tdp-attach-chip-link {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 120px;
+  color: #ccc;
+  text-decoration: none;
+  transition: color 0.15s;
+}
+
+.tdp-attach-chip-link:hover {
+  color: #E500A4;
+  text-decoration: underline;
+}
+
+.tdp-attach-chip-size {
+  color: #555;
+  font-size: 10px;
+  flex-shrink: 0;
+}
+
+.tdp-attach-chips--saved {
+  margin-top: 8px;
+}
+
+.tdp-attach-chips--pending {
+  margin-top: 4px;
+}

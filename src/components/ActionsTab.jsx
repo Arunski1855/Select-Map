@@ -1,11 +1,28 @@
-import React, { useState, useEffect, useMemo } from 'react'
+import React, { useState, useEffect, useMemo, useRef } from 'react'
+import { upload } from '@vercel/blob/client'
 import {
   addTargetActionItem,
   subscribeToTargetActionItems,
   deleteTargetActionItem,
   updateTargetActionItemStatus,
-  addUserNotification
+  updateTargetActionItem,
+  addUserNotification,
 } from '../firebase'
+
+const ALLOWED_ATTACHMENT_TYPES = [
+  'application/pdf',
+  'image/jpeg', 'image/png', 'image/gif', 'image/webp',
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.ms-excel',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+]
+
+function validateAttachmentFile(file) {
+  if (file.size > 10 * 1024 * 1024) return 'File must be under 10 MB'
+  if (!ALLOWED_ATTACHMENT_TYPES.includes(file.type)) return 'Only PDF, images, Word and Excel files are allowed'
+  return null
+}
 
 /**
  * Shared Actions tab used in both TargetDetailPanel (direct Firebase write)
@@ -29,10 +46,13 @@ function ActionsTab({ targetId, sport, targetName, user, allowedUsers, isUserAll
   const [taggedUsers, setTaggedUsers] = useState([])
   const [tagInput, setTagInput] = useState('')
   const [tagDropdownOpen, setTagDropdownOpen] = useState(false)
+  const [attachmentFiles, setAttachmentFiles] = useState([]) // File[] for current form
+  const [attachmentError, setAttachmentError] = useState(null)
   const [actionLoading, setActionLoading] = useState(false)
   const [showActionForm, setShowActionForm] = useState(false)
   const [actionError, setActionError] = useState(null)
   const [notifWarning, setNotifWarning] = useState(null)
+  const fileInputRef = useRef(null)
 
   // Subscribe to Firebase when editing an existing target
   useEffect(() => {
@@ -58,9 +78,31 @@ function ActionsTab({ targetId, sport, targetName, user, allowedUsers, isUserAll
     setNewActionDue('')
     setTaggedUsers([])
     setTagInput('')
+    setAttachmentFiles([])
+    setAttachmentError(null)
+    if (fileInputRef.current) fileInputRef.current.value = ''
   }
 
-  const sendNotificationsForItem = async (itemId, savedTargetId, text, savedTargetName, dueDate) => {
+  const handleFileChange = (e) => {
+    const files = Array.from(e.target.files || [])
+    const errors = []
+    const valid = []
+    for (const f of files) {
+      const err = validateAttachmentFile(f)
+      if (err) errors.push(`${f.name}: ${err}`)
+      else if (!attachmentFiles.some(a => a.name === f.name && a.size === f.size)) valid.push(f)
+    }
+    if (errors.length) setAttachmentError(errors.join(' · '))
+    else setAttachmentError(null)
+    if (valid.length) setAttachmentFiles(prev => [...prev, ...valid])
+    if (fileInputRef.current) fileInputRef.current.value = ''
+  }
+
+  const removeAttachmentFile = (file) => {
+    setAttachmentFiles(prev => prev.filter(f => f !== file))
+  }
+
+  const sendNotificationsForItem = async (itemId, savedTargetId, text, savedTargetName, dueDate, hasAttachment) => {
     let failed = 0
     const token = await user.getIdToken().catch(() => null)
     for (const email of taggedUsers) {
@@ -72,6 +114,7 @@ function ActionsTab({ targetId, sport, targetName, user, allowedUsers, isUserAll
         sport,
         targetName: savedTargetName,
         fromUser: user.email,
+        hasAttachment: !!hasAttachment,
         timestamp: Date.now()
       }).catch(() => { failed++ })
       if (token) {
@@ -84,14 +127,14 @@ function ActionsTab({ targetId, sport, targetName, user, allowedUsers, isUserAll
             actionText: text,
             targetName: savedTargetName,
             dueDate: dueDate || null,
-            sport
+            sport,
+            hasAttachment: !!hasAttachment
           })
         }).then(r => { if (!r.ok) failed++ }).catch(() => { failed++ })
       } else {
         failed++
       }
     }
-    // Brief delay so fetch calls above have a chance to register failures
     await new Promise(r => setTimeout(r, 1200))
     if (failed > 0) setNotifWarning(`Action saved. ${failed} notification${failed > 1 ? 's' : ''} may not have been sent.`)
   }
@@ -102,9 +145,10 @@ function ActionsTab({ targetId, sport, targetName, user, allowedUsers, isUserAll
     setActionError(null)
     const text = newActionText.trim()
     const due = newActionDue
+    const files = [...attachmentFiles]
     try {
       if (targetId) {
-        // Edit mode: write directly to Firebase
+        // Edit mode: write directly to Firebase, then upload files
         const itemId = await addTargetActionItem(sport, targetId, {
           text,
           author: user.email,
@@ -114,17 +158,30 @@ function ActionsTab({ targetId, sport, targetName, user, allowedUsers, isUserAll
           timestamp: Date.now(),
           targetName
         })
+        // Upload attachments and patch the item
+        let attachments = []
+        if (files.length > 0) {
+          attachments = await uploadAttachmentsForItem(sport, targetId, itemId, files)
+          if (attachments.length > 0) {
+            await updateTargetActionItem(sport, targetId, itemId, { attachments })
+          } else {
+            setNotifWarning('Action saved. File attachment failed — Blob storage may not be configured.')
+          }
+        }
         resetForm()
-        if (taggedUsers.length > 0) sendNotificationsForItem(itemId, targetId, text, targetName, due)
+        if (taggedUsers.length > 0) {
+          sendNotificationsForItem(itemId, targetId, text, targetName, due, attachments.length > 0)
+        }
       } else {
-        // Add mode: buffer in parent state
+        // Add mode: buffer in parent state; store File objects for later upload
         const pending = {
           text,
           author: user.email,
           taggedUsers: [...taggedUsers],
           dueDate: due || null,
           done: false,
-          timestamp: Date.now()
+          timestamp: Date.now(),
+          pendingAttachmentFiles: files
         }
         if (onPendingChange) onPendingChange([...pendingItems, pending])
         resetForm()
@@ -136,8 +193,68 @@ function ActionsTab({ targetId, sport, targetName, user, allowedUsers, isUserAll
     setActionLoading(false)
   }
 
+  const uploadAttachmentsForItem = async (_aSport, _aTargetId, _itemId, files) => {
+    const idToken = await user.getIdToken().catch(() => null)
+    if (!idToken) return []
+    const results = []
+    for (const file of files) {
+      try {
+        const blob = await upload(file.name, file, {
+          access: 'private',
+          handleUploadUrl: '/api/upload-attachment',
+          clientPayload: idToken,
+        })
+        results.push({ name: file.name, size: file.size, type: file.type, pathname: blob.pathname })
+      } catch (err) {
+        console.error('Attachment upload failed:', file.name, err)
+        if (err?.message?.includes('storage not configured') || err?.message?.includes('503')) {
+          return [] // signal caller to show config error
+        }
+      }
+    }
+    return results
+  }
+
+  const openAttachment = async (att) => {
+    try {
+      const idToken = await user.getIdToken()
+      const res = await fetch(`/api/get-attachment?pathname=${encodeURIComponent(att.pathname)}`, {
+        headers: { Authorization: `Bearer ${idToken}` },
+      })
+      if (!res.ok) throw new Error(await res.text())
+      const blob = await res.blob()
+      const objUrl = URL.createObjectURL(blob)
+      window.open(objUrl, '_blank')
+      setTimeout(() => URL.revokeObjectURL(objUrl), 60000)
+    } catch (err) {
+      console.error('Open attachment failed:', err)
+      alert('Could not open file. Please try again.')
+    }
+  }
+
+  const handleRemoveAttachment = async (item, att) => {
+    if (!targetId) return
+    if (!window.confirm(`Remove "${att.name}"?`)) return
+    try {
+      if (att.pathname) {
+        const idToken = await user.getIdToken().catch(() => null)
+        if (idToken) {
+          await fetch('/api/delete-attachment', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` },
+            body: JSON.stringify({ pathname: att.pathname }),
+          })
+        }
+      }
+      const updated = (item.attachments || []).filter(a => a.pathname !== att.pathname)
+      await updateTargetActionItem(sport, targetId, item.id, { attachments: updated })
+    } catch (err) {
+      console.error('Remove attachment failed:', err)
+    }
+  }
+
   const handleToggleDone = async (item) => {
-    if (!targetId) return // pending items can't be toggled yet
+    if (!targetId) return
     try { await updateTargetActionItemStatus(sport, targetId, item.id, !item.done) }
     catch (err) { console.error(err) }
   }
@@ -145,7 +262,19 @@ function ActionsTab({ targetId, sport, targetName, user, allowedUsers, isUserAll
   const handleDelete = async (item) => {
     if (targetId) {
       if (!window.confirm('Delete this action item?')) return
-      try { await deleteTargetActionItem(sport, targetId, item.id) }
+      try {
+        const idToken = await user.getIdToken().catch(() => null)
+        for (const att of (item.attachments || [])) {
+          if (att.pathname && idToken) {
+            fetch('/api/delete-attachment', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` },
+              body: JSON.stringify({ pathname: att.pathname }),
+            }).catch(() => {})
+          }
+        }
+        await deleteTargetActionItem(sport, targetId, item.id)
+      }
       catch (err) { console.error(err) }
     } else {
       if (onPendingChange) onPendingChange(pendingItems.filter(p => p !== item))
@@ -166,6 +295,12 @@ function ActionsTab({ targetId, sport, targetName, user, allowedUsers, isUserAll
     } else if (e.key === 'Backspace' && !tagInput && taggedUsers.length > 0) {
       setTaggedUsers(prev => prev.slice(0, -1))
     }
+  }
+
+  const formatBytes = (bytes) => {
+    if (bytes < 1024) return `${bytes} B`
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
   }
 
   // Combine Firebase items (edit mode) or pending items from parent (add mode)
@@ -258,6 +393,48 @@ function ActionsTab({ targetId, sport, targetName, user, allowedUsers, isUserAll
                     onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault() }}
                   />
                 </div>
+
+                {/* Attachments */}
+                <div>
+                  <label className="tdp-action-form-label">Attachments</label>
+                  <div className="tdp-attach-row">
+                    <button
+                      type="button"
+                      className="tdp-attach-btn"
+                      onClick={() => fileInputRef.current?.click()}
+                    >
+                      <span className="tdp-attach-icon">📎</span> Attach File
+                    </button>
+                    <span className="tdp-attach-hint">PDF, image, Word or Excel · 10 MB max</span>
+                  </div>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept=".pdf,.jpg,.jpeg,.png,.gif,.webp,.doc,.docx,.xls,.xlsx"
+                    multiple
+                    style={{ display: 'none' }}
+                    onChange={handleFileChange}
+                  />
+                  {attachmentError && (
+                    <div className="tdp-attach-error">{attachmentError}</div>
+                  )}
+                  {attachmentFiles.length > 0 && (
+                    <div className="tdp-attach-chips">
+                      {attachmentFiles.map((f, i) => (
+                        <span key={i} className="tdp-attach-chip">
+                          <span className="tdp-attach-chip-name">{f.name}</span>
+                          <span className="tdp-attach-chip-size">{formatBytes(f.size)}</span>
+                          <button
+                            type="button"
+                            className="tdp-tag-chip-remove"
+                            onClick={() => removeAttachmentFile(f)}
+                          >&times;</button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
                 <div className="tdp-action-form-footer">
                   <button type="button" className="tdp-action-cancel-btn" onClick={resetForm}>Cancel</button>
                   <button
@@ -302,6 +479,8 @@ function ActionsTab({ targetId, sport, targetName, user, allowedUsers, isUserAll
             const key = item.id || idx
             const isDue = item.dueDate && !item.done
             const isLate = isDue && new Date(item.dueDate + 'T00:00:00') < new Date()
+            const savedAttachments = item.attachments || []
+            const pendingFiles = item.pendingAttachmentFiles || []
             return (
               <div key={key} className={`tdp-action-item ${item.done ? 'done' : 'open'}`}>
                 <div className="tdp-thread-spine">
@@ -345,6 +524,42 @@ function ActionsTab({ targetId, sport, targetName, user, allowedUsers, isUserAll
                       </span>
                     )}
                   </div>
+                  {/* Saved attachments (edit mode) */}
+                  {savedAttachments.length > 0 && (
+                    <div className="tdp-attach-chips tdp-attach-chips--saved">
+                      {savedAttachments.map((att, i) => (
+                        <span key={i} className="tdp-attach-chip tdp-attach-chip--saved">
+                          <span className="tdp-attach-chip-icon">📎</span>
+                          <button
+                            type="button"
+                            className="tdp-attach-chip-link"
+                            onClick={() => openAttachment(att)}
+                          >{att.name}</button>
+                          <span className="tdp-attach-chip-size">{formatBytes(att.size)}</span>
+                          {isUserAllowed && (
+                            <button
+                              type="button"
+                              className="tdp-tag-chip-remove"
+                              onClick={() => handleRemoveAttachment(item, att)}
+                              aria-label={`Remove ${att.name}`}
+                            >&times;</button>
+                          )}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  {/* Pending files (add mode, not yet uploaded) */}
+                  {pendingFiles.length > 0 && (
+                    <div className="tdp-attach-chips tdp-attach-chips--pending">
+                      {pendingFiles.map((f, i) => (
+                        <span key={i} className="tdp-attach-chip tdp-attach-chip--pending">
+                          <span className="tdp-attach-chip-icon">📎</span>
+                          <span className="tdp-attach-chip-name">{f.name}</span>
+                          <span className="tdp-attach-chip-size">{formatBytes(f.size)}</span>
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 </div>
               </div>
             )

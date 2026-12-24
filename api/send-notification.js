@@ -25,7 +25,7 @@ function esc(str) {
     .replace(/'/g, '&#39;')
 }
 
-function buildEmail({ fromUser, actionText, targetName, dueDate, sport }) {
+function buildEmail({ fromUser, actionText, targetName, dueDate, sport, hasAttachment }) {
   const fromName = esc(fromUser.split('@')[0])
   const sportLabel = esc((sport || 'basketball').toUpperCase())
   const safeAction = esc(actionText)
@@ -33,6 +33,9 @@ function buildEmail({ fromUser, actionText, targetName, dueDate, sport }) {
   const safeDue = esc(dueDate)
   const dueLine = safeDue
     ? `<tr><td style="padding:0 32px 0 32px;color:#999999;font-size:11px;font-family:'Arial Narrow',Arial,sans-serif;text-transform:uppercase;letter-spacing:1px;">Due</td></tr><tr><td style="padding:4px 32px 24px 32px;color:#E500A4;font-size:13px;font-family:'Arial Narrow',Arial,sans-serif;font-weight:700;letter-spacing:1px;">${safeDue}</td></tr>`
+    : ''
+  const attachLine = hasAttachment
+    ? `<tr><td style="background:#111111;padding:0 32px 16px 32px;border-left:1px solid #1a1a1a;border-right:1px solid #1a1a1a;"><span style="font-family:'Arial Narrow',Arial,sans-serif;font-size:11px;color:#888888;text-transform:uppercase;letter-spacing:1px;">📎 &nbsp;File attached — open Select Map to view</span></td></tr>`
     : ''
 
   return `<!DOCTYPE html>
@@ -90,6 +93,9 @@ function buildEmail({ fromUser, actionText, targetName, dueDate, sport }) {
 
         <!-- Due date if present -->
         ${dueLine}
+
+        <!-- Attachment indicator -->
+        ${attachLine}
 
         <!-- CTA -->
         <tr>
@@ -149,7 +155,7 @@ export default async function handler(req, res) {
   }
 
   // 2. Verify caller and recipient are both on the allowedUsers list
-  const { toEmail, fromUser, actionText, targetName, dueDate, sport } = req.body
+  const { toEmail, fromUser, actionText, targetName, dueDate, sport, hasAttachment } = req.body
 
   if (!toEmail || !fromUser || !actionText) {
     return res.status(400).json({ error: 'Missing required fields' })
@@ -194,7 +200,7 @@ export default async function handler(req, res) {
       from: FROM_EMAIL,
       to: toEmail,
       subject: `${callerEmail.split('@')[0]} tagged you on an action item${targetName ? ` · ${targetName}` : ''}`,
-      html: buildEmail({ fromUser: callerEmail, actionText, targetName, dueDate, sport }),
+      html: buildEmail({ fromUser: callerEmail, actionText, targetName, dueDate, sport, hasAttachment }),
     })
 
     if (error) {

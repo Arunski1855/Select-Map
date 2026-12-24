@@ -99,3 +99,8 @@ export const deleteTargetNote = async () => {}
 export const addTargetRankingMetric = async () => {}
 export const subscribeToTargetRankingMetrics = (a, b, cb) => { cb([]); return () => {} }
 export const deleteTargetRankingMetric = async () => {}
+
+export const updateTargetActionItem = async (sport, targetId, itemId, updates) => {
+  const items = _actionItems[sport]?.[targetId] || {}
+  if (items[itemId]) Object.assign(items[itemId], updates)
+}
