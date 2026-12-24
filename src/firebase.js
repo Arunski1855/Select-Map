@@ -6,6 +6,13 @@ import {
   signOut,
   onAuthStateChanged
 } from 'firebase/auth'
+import {
+  getStorage,
+  ref as storageRef,
+  uploadBytes,
+  getDownloadURL,
+  deleteObject
+} from 'firebase/storage'
 import logger from './utils/logger'
 
 // Firebase configuration from environment variables
@@ -50,6 +57,7 @@ if (!firebaseConfig.apiKey || !firebaseConfig.databaseURL) {
 const app = initializeApp(firebaseConfig)
 const database = getDatabase(app)
 const auth = getAuth(app)
+const storage = getStorage(app)
 // Default allowed users from environment (always have access)
 const DEFAULT_ALLOWED_USERS = (import.meta.env.VITE_DEFAULT_ALLOWED_USERS || '')
   .split(',')
@@ -811,6 +819,56 @@ export const updateTargetActionItemStatus = async (sport, targetId, itemId, done
   await update(itemRef, { done, completedAt: done ? Date.now() : null })
 }
 
+export const updateTargetActionItem = async (sport, targetId, itemId, updates) => {
+  const itemRef = ref(database, `targetActionItems/${sport}/${targetId}/${itemId}`)
+  await update(itemRef, updates)
+}
+
+// Action item file attachments (Firebase Storage)
+// Allowed types: PDF, images, Word, Excel — max 10 MB per file
+const ALLOWED_ATTACHMENT_TYPES = [
+  'application/pdf',
+  'image/jpeg', 'image/png', 'image/gif', 'image/webp',
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.ms-excel',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+]
+const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024
+
+export const validateAttachmentFile = (file) => {
+  if (file.size > MAX_ATTACHMENT_BYTES) return 'File must be under 10 MB'
+  if (!ALLOWED_ATTACHMENT_TYPES.includes(file.type)) return 'Only PDF, images, Word and Excel files are allowed'
+  return null
+}
+
+export const uploadActionAttachment = async (sport, targetId, itemId, file) => {
+  const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_')
+  const path = `actionAttachments/${sport}/${targetId}/${itemId}/${Date.now()}_${safeName}`
+  const fileRef = storageRef(storage, path)
+  await uploadBytes(fileRef, file)
+  const url = await getDownloadURL(fileRef)
+  return { name: file.name, size: file.size, type: file.type, url, path }
+}
+
+export const deleteActionAttachment = async (storagePath) => {
+  const fileRef = storageRef(storage, storagePath)
+  await deleteObject(fileRef)
+}
+
+export const uploadPendingAttachments = async (sport, targetId, itemId, files) => {
+  const results = []
+  for (const file of files) {
+    try {
+      const att = await uploadActionAttachment(sport, targetId, itemId, file)
+      results.push(att)
+    } catch (err) {
+      logger.error('Attachment upload failed:', file.name, err)
+    }
+  }
+  return results
+}
+
 // User Notifications (in-app inbox)
 export const addUserNotification = async (email, notifData) => {
   const key = sanitizeEmailForKey(email)
@@ -847,4 +905,4 @@ export const markAllNotificationsRead = async (email, notifIds) => {
   await update(dbRef, updates)
 }
 
-export { database, auth, sanitizeEmailForKey }
+export { database, auth, storage, sanitizeEmailForKey }

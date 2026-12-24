@@ -99,3 +99,26 @@ export const deleteTargetNote = async () => {}
 export const addTargetRankingMetric = async () => {}
 export const subscribeToTargetRankingMetrics = (a, b, cb) => { cb([]); return () => {} }
 export const deleteTargetRankingMetric = async () => {}
+
+// Storage / attachment stubs
+export const validateAttachmentFile = (file) => {
+  if (file.size > 10 * 1024 * 1024) return 'File must be under 10 MB'
+  return null
+}
+export const uploadActionAttachment = async (sport, targetId, itemId, file) => ({
+  name: file.name, size: file.size, type: file.type,
+  url: `https://stub-storage/${sport}/${targetId}/${itemId}/${file.name}`,
+  path: `actionAttachments/${sport}/${targetId}/${itemId}/${file.name}`
+})
+export const deleteActionAttachment = async () => {}
+export const updateTargetActionItem = async (sport, targetId, itemId, updates) => {
+  const items = _actionItems[sport]?.[targetId] || {}
+  if (items[itemId]) Object.assign(items[itemId], updates)
+}
+export const uploadPendingAttachments = async (sport, targetId, itemId, files) => {
+  const results = []
+  for (const f of files) {
+    results.push(await uploadActionAttachment(sport, targetId, itemId, f))
+  }
+  return results
+}

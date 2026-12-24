@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import './AddProgramForm.css'
 import './TargetDetailPanel.css'
 import { US_STATES, CA_PROVINCES, REGION_LIST, PIPELINE_STATUSES, PRIORITIES } from '../constants'
-import { addTargetActionItem, addUserNotification } from '../firebase'
+import { addTargetActionItem, addUserNotification, uploadPendingAttachments, updateTargetActionItem } from '../firebase'
 import ActionsTab from './ActionsTab'
 
 const COMPETITION_OPTIONS = ['Nike', 'Under Armour', 'Jordan', 'New Balance', 'Puma', 'None/Unknown', 'Other']
@@ -191,12 +191,21 @@ function AddTargetForm({ isOpen, onClose, onAdd, onEdit, sport, editTarget, user
         // Flush buffered action items now that we have a target ID
         if (savedId && pendingActions.length > 0 && user) {
           for (const action of pendingActions) {
+            const { pendingAttachmentFiles, ...actionData } = action
             const itemId = await addTargetActionItem(sport, savedId, {
-              ...action,
+              ...actionData,
               targetName: formData.name,
               done: false
             }).catch(() => null)
             if (itemId) {
+              // Upload any files that were attached in add mode
+              if (pendingAttachmentFiles?.length > 0) {
+                const attachments = await uploadPendingAttachments(sport, savedId, itemId, pendingAttachmentFiles)
+                if (attachments.length > 0) {
+                  updateTargetActionItem(sport, savedId, itemId, { attachments }).catch(() => {})
+                }
+              }
+              const hasAttachment = !!(pendingAttachmentFiles?.length > 0)
               for (const email of (action.taggedUsers || [])) {
                 addUserNotification(email, {
                   type: 'action_item',
@@ -206,13 +215,14 @@ function AddTargetForm({ isOpen, onClose, onAdd, onEdit, sport, editTarget, user
                   sport,
                   targetName: formData.name,
                   fromUser: user.email,
+                  hasAttachment,
                   timestamp: Date.now()
                 }).catch(() => {})
                 user.getIdToken().then(token =>
                   fetch('/api/send-notification', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-                    body: JSON.stringify({ toEmail: email, fromUser: user.email, actionText: action.text, targetName: formData.name, dueDate: action.dueDate || null, sport })
+                    body: JSON.stringify({ toEmail: email, fromUser: user.email, actionText: action.text, targetName: formData.name, dueDate: action.dueDate || null, sport, hasAttachment })
                   })
                 ).catch(() => {})
               }
