@@ -1,0 +1,361 @@
+/* ── InboxDrawer: affectUI notification-stack pattern ── */
+
+.inbox-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 1299;
+  background: rgba(0, 0, 0, 0.65);
+}
+
+.inbox-panel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 380px;
+  background: #000000;
+  border-left: 1px solid #1a1a1a;
+  z-index: 1300;
+  transform: translateX(100%);
+  transition: transform 320ms cubic-bezier(0.16, 1, 0.3, 1);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: -4px 0 32px rgba(0, 0, 0, 0.6);
+}
+
+.inbox-panel.open {
+  transform: translateX(0);
+}
+
+/* ── SEL3CT header with magenta glow ── */
+.inbox-top {
+  flex-shrink: 0;
+  position: relative;
+  padding: 20px 18px 18px;
+  overflow: hidden;
+  border-bottom: 3px solid #E500A4;
+}
+
+.inbox-top::before {
+  content: '';
+  position: absolute;
+  top: -40px;
+  right: -40px;
+  width: 200px;
+  height: 200px;
+  background: radial-gradient(circle, rgba(229, 0, 164, 0.18) 0%, transparent 68%);
+  filter: blur(22px);
+  pointer-events: none;
+}
+
+.inbox-eyebrow {
+  font-family: 'adidas FG Compressed', 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #E500A4;
+  margin-bottom: 3px;
+  position: relative;
+  z-index: 1;
+}
+
+.inbox-hed {
+  font-family: 'adidas FG Compressed', 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  font-size: 2.4rem;
+  font-weight: 700;
+  font-style: italic;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  line-height: 0.95;
+  color: #ffffff;
+  position: relative;
+  z-index: 1;
+  margin: 0;
+}
+
+.inbox-hed-count {
+  color: #E500A4;
+}
+
+.inbox-close-btn {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  background: none;
+  border: 1px solid #333333;
+  color: #666666;
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 1.1rem;
+  line-height: 1;
+  transition: all 150ms ease-out;
+  z-index: 2;
+  padding: 0;
+}
+
+.inbox-close-btn:hover {
+  border-color: #ffffff;
+  color: #ffffff;
+}
+
+/* ── Notification stack stage ── */
+.notif-stage {
+  flex: 1;
+  position: relative;
+  margin: 16px 16px 0;
+  /* No overflow:hidden — depth cards must peek below the front card */
+}
+
+.inbox-empty {
+  padding: 32px 0;
+  text-align: center;
+}
+
+.inbox-empty p {
+  font-family: 'adidas FG Compressed', 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  font-size: 0.8rem;
+  color: #444444;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+
+/* affectUI notification-stack: physically stacked cards */
+.notif-card {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  background: #111111;
+  border: 1px solid #222222;
+  border-left: 3px solid #E500A4;
+  padding: 14px 14px 12px;
+  transform-origin: top center;
+  transition: transform 280ms cubic-bezier(0.16, 1, 0.3, 1), opacity 280ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.notif-card[data-depth="0"] { transform: translateY(0)    scaleX(1);    opacity: 1;    z-index: 4; }
+.notif-card[data-depth="1"] { transform: translateY(18px)  scaleX(0.96); opacity: 0.65; z-index: 3; }
+.notif-card[data-depth="2"] { transform: translateY(32px)  scaleX(0.91); opacity: 0.35; z-index: 2; }
+.notif-card[data-depth="3"] { transform: translateY(44px)  scaleX(0.86); opacity: 0.15; z-index: 1; }
+
+.notif-ghost { pointer-events: none; }
+
+.notif-card.dismissing {
+  transform: translateY(-60px) scaleX(0.9);
+  opacity: 0;
+  z-index: 5;
+  pointer-events: none;
+}
+
+.notif-from {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 7px;
+}
+
+.notif-nameplate {
+  background: #E500A4;
+  color: #ffffff;
+  font-family: 'adidas FG Compressed', 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding: 2px 8px;
+}
+
+.notif-verb {
+  font-family: 'adidas FG Compressed', 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  font-size: 0.65rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #555555;
+}
+
+.notif-text {
+  font-size: 0.82rem;
+  color: #e0e0e0;
+  line-height: 1.4;
+  letter-spacing: 0.02em;
+  margin-bottom: 10px;
+}
+
+.notif-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.notif-school {
+  font-family: 'adidas FG Compressed', 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  border: 1px solid #333333;
+  color: #666666;
+  padding: 2px 7px;
+}
+
+.notif-time {
+  font-family: 'adidas FG Compressed', 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  font-size: 0.62rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #444444;
+}
+
+.notif-dismiss {
+  margin-left: auto;
+  background: none;
+  border: 1px solid #333333;
+  color: #666666;
+  font-family: 'adidas FG Compressed', 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding: 3px 10px;
+  cursor: pointer;
+  transition: all 150ms ease-out;
+}
+
+.notif-dismiss:hover {
+  border-color: #ffffff;
+  color: #ffffff;
+}
+
+/* Stack count + mark-all */
+.stack-count {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 10px 16px;
+  font-family: 'adidas FG Compressed', 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  font-size: 0.65rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: #444444;
+}
+
+.inbox-mark-all-btn {
+  background: none;
+  border: 1px solid #333333;
+  color: #666666;
+  font-family: 'adidas FG Compressed', 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 3px 9px;
+  cursor: pointer;
+  transition: all 150ms ease-out;
+}
+
+.inbox-mark-all-btn:hover {
+  border-color: #ffffff;
+  color: #ffffff;
+}
+
+/* ── ADI SEL3CT ticker tape ── */
+.inbox-ticker {
+  flex-shrink: 0;
+  background: #E500A4;
+  overflow: hidden;
+  height: 30px;
+  display: flex;
+  align-items: center;
+}
+
+.ticker-track {
+  display: flex;
+  gap: 20px;
+  animation: ticker-scroll 12s linear infinite;
+  white-space: nowrap;
+  padding-left: 16px;
+}
+
+@keyframes ticker-scroll {
+  from { transform: translateX(0); }
+  to   { transform: translateX(-50%); }
+}
+
+.t-word {
+  font-family: 'adidas FG Compressed', 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  font-size: 0.65rem;
+  font-weight: 700;
+  font-style: italic;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: #ffffff;
+  flex-shrink: 0;
+}
+
+.t-pipe {
+  color: rgba(255, 255, 255, 0.35);
+  font-size: 0.6rem;
+  flex-shrink: 0;
+}
+
+/* ── Bell button in nav ── */
+.inbox-bell-btn {
+  position: relative;
+  background: none;
+  border: none;
+  color: #ffffff;
+  font-size: 1rem;
+  cursor: pointer;
+  padding: 4px 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: color 150ms ease-out;
+}
+
+.inbox-bell-btn:hover {
+  color: #E500A4;
+}
+
+.inbox-bell-count {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 3px;
+  background: #E500A4;
+  color: #ffffff;
+  font-family: 'adidas FG Compressed', 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  font-size: 0.6rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  letter-spacing: 0;
+  pointer-events: none;
+}
+
+@media (max-width: 768px) {
+  .inbox-panel {
+    width: 100%;
+    top: auto;
+    height: 75vh;
+    border-left: none;
+    border-top: 3px solid #E500A4;
+    transform: translateY(100%);
+    box-shadow: 0 -4px 32px rgba(0, 0, 0, 0.6);
+  }
+
+  .inbox-panel.open {
+    transform: translateY(0);
+  }
+}

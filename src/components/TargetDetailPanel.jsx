@@ -7,6 +7,7 @@ import {
   subscribeToTargetRankingMetrics,
   deleteTargetRankingMetric
 } from '../firebase'
+import ActionsTab from './ActionsTab'
 import './TargetDetailPanel.css'
 import { REGIONS, PIPELINE_STATUSES, PRIORITIES } from '../constants'
 
@@ -17,7 +18,7 @@ function formatPhone(phone) {
   return phone
 }
 
-function TargetDetailPanel({ target, sport, isOpen, onClose, isUserAllowed, user, onEdit, onDelete, onStatusChange }) {
+function TargetDetailPanel({ target, sport, isOpen, onClose, isUserAllowed, user, onEdit, onDelete, onStatusChange, allowedUsers }) {
   const [activeTab, setActiveTab] = useState('info')
   const [notes, setNotes] = useState([])
   const [newNote, setNewNote] = useState('')
@@ -167,6 +168,11 @@ function TargetDetailPanel({ target, sport, isOpen, onClose, isUserAllowed, user
             )}
           </div>
 
+          {/* Edit shortcut — always visible from any tab */}
+          {isUserAllowed && onEdit && (
+            <button className="tdp-header-edit-btn" onClick={() => onEdit(target)} aria-label="Edit target">✎</button>
+          )}
+
           {/* Close button */}
           <button className="tdp-close" onClick={onClose} aria-label="Close">&times;</button>
         </div>
@@ -204,13 +210,13 @@ function TargetDetailPanel({ target, sport, isOpen, onClose, isUserAllowed, user
 
       {/* Tabs */}
       <div className="tdp-tabs">
-        {['info', 'vitals', 'intel', 'activity'].map(tab => (
+        {['info', 'vitals', 'intel', 'activity', 'actions'].map(tab => (
           <button
             key={tab}
             className={`tdp-tab ${activeTab === tab ? 'active' : ''}`}
             onClick={() => setActiveTab(tab)}
           >
-            {tab === 'info' ? 'Details' : tab === 'vitals' ? 'Vitals' : tab === 'intel' ? 'Intel' : 'Activity'}
+            {tab === 'info' ? 'Details' : tab === 'vitals' ? 'Vitals' : tab === 'intel' ? 'Intel' : tab === 'activity' ? 'Activity' : 'Actions'}
           </button>
         ))}
       </div>
@@ -348,6 +354,18 @@ function TargetDetailPanel({ target, sport, isOpen, onClose, isUserAllowed, user
               </div>
             )}
           </div>
+        )}
+
+        {/* ── Actions Tab ── */}
+        {activeTab === 'actions' && (
+          <ActionsTab
+            targetId={target.id}
+            sport={sport}
+            targetName={target.name}
+            user={user}
+            allowedUsers={allowedUsers}
+            isUserAllowed={isUserAllowed}
+          />
         )}
 
         {/* ── Activity Tab ── */}
