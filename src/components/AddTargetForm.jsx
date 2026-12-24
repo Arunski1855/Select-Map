@@ -620,6 +620,7 @@ function AddTargetForm({ isOpen, onClose, onAdd, onEdit, sport, editTarget, user
               user={user}
               allowedUsers={allowedUsers}
               isUserAllowed={isUserAllowed}
+              pendingItems={pendingActions}
               onPendingChange={handlePendingChange}
             />
           )}

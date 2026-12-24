@@ -788,7 +788,7 @@ export const addTargetActionItem = async (sport, targetId, itemData) => {
   return newRef.key
 }
 
-export const subscribeToTargetActionItems = (sport, targetId, callback) => {
+export const subscribeToTargetActionItems = (sport, targetId, callback, onError) => {
   const itemsRef = ref(database, `targetActionItems/${sport}/${targetId}`)
   return onValue(itemsRef, (snapshot) => {
     const data = snapshot.val()
@@ -797,6 +797,7 @@ export const subscribeToTargetActionItems = (sport, targetId, callback) => {
   }, (error) => {
     logger.error('Firebase target action items error:', error)
     callback([])
+    if (onError) onError(error)
   })
 }
 

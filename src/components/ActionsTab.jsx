@@ -12,17 +12,18 @@ import {
  * and AddTargetForm (pending-buffer mode when targetId is null).
  *
  * Props:
- *   targetId      – Firebase id of the target; null when target not yet saved
- *   sport         – 'basketball' | 'football'
- *   targetName    – display name of the target (from formData or target.name)
- *   user          – Firebase Auth user object
- *   allowedUsers  – string[] of allowed email addresses
- *   isUserAllowed – boolean
- *   onPendingChange – callback(items) called whenever pending buffer changes (add mode only)
+ *   targetId        – Firebase id of the target; null when target not yet saved
+ *   sport           – 'basketball' | 'football'
+ *   targetName      – display name of the target (from formData or target.name)
+ *   user            – Firebase Auth user object
+ *   allowedUsers    – string[] of allowed email addresses
+ *   isUserAllowed   – boolean
+ *   pendingItems    – controlled pending buffer from parent (add mode only)
+ *   onPendingChange – callback(newItems[]) called when pending buffer changes
  */
-function ActionsTab({ targetId, sport, targetName, user, allowedUsers, isUserAllowed, onPendingChange }) {
+function ActionsTab({ targetId, sport, targetName, user, allowedUsers, isUserAllowed, pendingItems = [], onPendingChange }) {
   const [actionItems, setActionItems] = useState([])
-  const [pendingItems, setPendingItems] = useState([])
+  const [subscribeError, setSubscribeError] = useState(null)
   const [newActionText, setNewActionText] = useState('')
   const [newActionDue, setNewActionDue] = useState('')
   const [taggedUsers, setTaggedUsers] = useState([])
@@ -36,22 +37,20 @@ function ActionsTab({ targetId, sport, targetName, user, allowedUsers, isUserAll
   // Subscribe to Firebase when editing an existing target
   useEffect(() => {
     if (!targetId || !sport) return
-    const unsub = subscribeToTargetActionItems(sport, targetId, setActionItems)
+    setSubscribeError(null)
+    const unsub = subscribeToTargetActionItems(sport, targetId, setActionItems, () => {
+      setSubscribeError('Unable to load action items. Check your access or connection.')
+    })
     return () => unsub()
   }, [targetId, sport])
-
-  // Bubble pending changes up to AddTargetForm so handleSubmit can flush them
-  useEffect(() => {
-    if (!targetId && onPendingChange) onPendingChange(pendingItems)
-  }, [pendingItems, targetId, onPendingChange])
 
   const tagSuggestions = useMemo(() => {
     if (!tagInput.trim()) return []
     const q = tagInput.toLowerCase()
     return (allowedUsers || []).filter(email =>
-      email.toLowerCase().includes(q) && email !== user?.email && !taggedUsers.includes(email)
+      email.toLowerCase().includes(q) && !taggedUsers.includes(email)
     ).slice(0, 5)
-  }, [tagInput, allowedUsers, user?.email, taggedUsers])
+  }, [tagInput, allowedUsers, taggedUsers])
 
   const resetForm = () => {
     setShowActionForm(false)
@@ -118,7 +117,7 @@ function ActionsTab({ targetId, sport, targetName, user, allowedUsers, isUserAll
         resetForm()
         if (taggedUsers.length > 0) sendNotificationsForItem(itemId, targetId, text, targetName, due)
       } else {
-        // Add mode: buffer locally
+        // Add mode: buffer in parent state
         const pending = {
           text,
           author: user.email,
@@ -127,7 +126,7 @@ function ActionsTab({ targetId, sport, targetName, user, allowedUsers, isUserAll
           done: false,
           timestamp: Date.now()
         }
-        setPendingItems(prev => [...prev, pending])
+        if (onPendingChange) onPendingChange([...pendingItems, pending])
         resetForm()
       }
     } catch (err) {
@@ -149,8 +148,7 @@ function ActionsTab({ targetId, sport, targetName, user, allowedUsers, isUserAll
       try { await deleteTargetActionItem(sport, targetId, item.id) }
       catch (err) { console.error(err) }
     } else {
-      // Remove from pending buffer
-      setPendingItems(prev => prev.filter((_, i) => prev.indexOf(item) !== i))
+      if (onPendingChange) onPendingChange(pendingItems.filter(p => p !== item))
     }
   }
 
@@ -170,7 +168,7 @@ function ActionsTab({ targetId, sport, targetName, user, allowedUsers, isUserAll
     }
   }
 
-  // Combine Firebase items (edit mode) or pending items (add mode)
+  // Combine Firebase items (edit mode) or pending items from parent (add mode)
   const displayItems = targetId ? actionItems : pendingItems
 
   return (
@@ -186,7 +184,7 @@ function ActionsTab({ targetId, sport, targetName, user, allowedUsers, isUserAll
           {!showActionForm ? (
             <div className="tdp-actions-bar">
               <span className="tdp-actions-bar-label">Action Items</span>
-              <button className="tdp-action-add-btn" onClick={() => setShowActionForm(true)}>+ New Action</button>
+              <button type="button" className="tdp-action-add-btn" onClick={() => setShowActionForm(true)}>+ New Action</button>
             </div>
           ) : (
             <div className="tdp-action-form">
@@ -213,6 +211,7 @@ function ActionsTab({ targetId, sport, targetName, user, allowedUsers, isUserAll
                           <span className="tdp-tag-chip-av">{email[0].toUpperCase()}</span>
                           <span className="tdp-tag-chip-name">{email.split('@')[0]}</span>
                           <button
+                            type="button"
                             className="tdp-tag-chip-remove"
                             onClick={() => setTaggedUsers(prev => prev.filter(e => e !== email))}
                           >&times;</button>
@@ -233,6 +232,7 @@ function ActionsTab({ targetId, sport, targetName, user, allowedUsers, isUserAll
                         {tagSuggestions.map(email => (
                           <button
                             key={email}
+                            type="button"
                             className="tdp-tag-dropdown-item"
                             onMouseDown={(e) => {
                               e.preventDefault()
@@ -255,11 +255,13 @@ function ActionsTab({ targetId, sport, targetName, user, allowedUsers, isUserAll
                     className="tdp-action-due-input"
                     value={newActionDue}
                     onChange={(e) => setNewActionDue(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault() }}
                   />
                 </div>
                 <div className="tdp-action-form-footer">
-                  <button className="tdp-action-cancel-btn" onClick={resetForm}>Cancel</button>
+                  <button type="button" className="tdp-action-cancel-btn" onClick={resetForm}>Cancel</button>
                   <button
+                    type="button"
                     className="tdp-note-add-btn"
                     onClick={handleAdd}
                     disabled={actionLoading || !newActionText.trim()}
@@ -274,16 +276,21 @@ function ActionsTab({ targetId, sport, targetName, user, allowedUsers, isUserAll
         </>
       )}
 
+      {subscribeError && (
+        <div className="tdp-action-error" role="alert">
+          <span>{subscribeError}</span>
+        </div>
+      )}
       {actionError && (
         <div className="tdp-action-error" role="alert">
           <span>{actionError}</span>
-          <button className="tdp-action-error-dismiss" onClick={() => setActionError(null)}>✕</button>
+          <button type="button" className="tdp-action-error-dismiss" onClick={() => setActionError(null)}>✕</button>
         </div>
       )}
       {notifWarning && (
         <div className="tdp-action-warning" role="status">
           <span>{notifWarning}</span>
-          <button className="tdp-action-error-dismiss" onClick={() => setNotifWarning(null)}>✕</button>
+          <button type="button" className="tdp-action-error-dismiss" onClick={() => setNotifWarning(null)}>✕</button>
         </div>
       )}
 
@@ -305,6 +312,7 @@ function ActionsTab({ targetId, sport, targetName, user, allowedUsers, isUserAll
                   <div className="tdp-action-item-top">
                     {isUserAllowed && targetId && (
                       <button
+                        type="button"
                         className={`tdp-action-check ${item.done ? 'checked' : ''}`}
                         onClick={() => handleToggleDone(item)}
                         aria-label={item.done ? 'Mark incomplete' : 'Mark complete'}
@@ -314,7 +322,7 @@ function ActionsTab({ targetId, sport, targetName, user, allowedUsers, isUserAll
                     )}
                     <p className="tdp-action-text">{item.text}</p>
                     {isUserAllowed && (
-                      <button className="tdp-note-delete" onClick={() => handleDelete(item)}>&times;</button>
+                      <button type="button" className="tdp-note-delete" onClick={() => handleDelete(item)}>&times;</button>
                     )}
                   </div>
                   <div className="tdp-action-meta">
