@@ -47,12 +47,15 @@ export default async function handler(req, res) {
   try {
     result = await get(pathname, { access: 'private' })
   } catch (err) {
+    const msg = err.message || ''
+    if (msg.includes('No blob credentials') || msg.includes('BLOB_READ_WRITE_TOKEN')) {
+      return res.status(503).json({ error: 'File storage not configured' })
+    }
     return res.status(404).json({ error: 'File not found' })
   }
 
-  if (!result || result.statusCode !== 200) {
-    return res.status(404).json({ error: 'File not found' })
-  }
+  if (!result) return res.status(404).json({ error: 'File not found' })
+  if (result.statusCode !== 200) return res.status(result.statusCode).json({ error: 'File unavailable' })
 
   const filename = pathname.split('/').pop().replace(/^[^_]+_/, '') // strip timestamp prefix
   res.setHeader('Content-Type', result.blob.contentType || 'application/octet-stream')
