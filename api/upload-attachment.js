@@ -65,6 +65,10 @@ export default async function handler(req, res) {
     })
     return res.status(200).json(jsonResponse)
   } catch (err) {
+    const msg = err.message || ''
+    if (msg.includes('No blob credentials') || msg.includes('BLOB_READ_WRITE_TOKEN')) {
+      return res.status(503).json({ error: 'File storage not configured' })
+    }
     return res.status(400).json({ error: err.message })
   }
 }

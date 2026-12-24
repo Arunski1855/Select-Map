@@ -164,6 +164,8 @@ function ActionsTab({ targetId, sport, targetName, user, allowedUsers, isUserAll
           attachments = await uploadAttachmentsForItem(sport, targetId, itemId, files)
           if (attachments.length > 0) {
             await updateTargetActionItem(sport, targetId, itemId, { attachments })
+          } else {
+            setNotifWarning('Action saved. File attachment failed — Blob storage may not be configured.')
           }
         }
         resetForm()
@@ -205,6 +207,9 @@ function ActionsTab({ targetId, sport, targetName, user, allowedUsers, isUserAll
         results.push({ name: file.name, size: file.size, type: file.type, pathname: blob.pathname })
       } catch (err) {
         console.error('Attachment upload failed:', file.name, err)
+        if (err?.message?.includes('storage not configured') || err?.message?.includes('503')) {
+          return [] // signal caller to show config error
+        }
       }
     }
     return results
