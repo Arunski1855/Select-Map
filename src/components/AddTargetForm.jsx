@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { createPortal } from 'react-dom'
 import './AddProgramForm.css'
 import './TargetDetailPanel.css'
-import { US_STATES, CA_PROVINCES, REGION_LIST, PIPELINE_STATUSES, PRIORITIES } from '../constants'
+import { US_STATES, CA_PROVINCES, REGION_LIST, PIPELINE_STATUSES, PRIORITIES, BASKETBALL_PROGRAM_LEVELS, FOOTBALL_PROGRAM_LEVELS } from '../constants'
 import { addTargetActionItem, addUserNotification } from '../firebase'
 import ActionsTab from './ActionsTab'
 
@@ -17,6 +17,7 @@ const initialFormState = {
   state: '',
   region: '',
   gender: 'Boys',
+  allSchoolLead: false,
 
   // Contact
   headCoach: '',
@@ -81,6 +82,7 @@ function AddTargetForm({ isOpen, onClose, onAdd, onEdit, sport, editTarget, user
         ranking: editTarget.ranking || '',
         topProspects: editTarget.topProspects || '',
         level: editTarget.level || '',
+        allSchoolLead: editTarget.allSchoolLead || false,
         status: editTarget.status || 'identified',
         priority: editTarget.priority || 'medium',
         targetSignDate: editTarget.targetSignDate || '',
@@ -99,8 +101,8 @@ function AddTargetForm({ isOpen, onClose, onAdd, onEdit, sport, editTarget, user
   }, [editTarget])
 
   const handleInputChange = (e) => {
-    const { name, value } = e.target
-    setFormData(prev => ({ ...prev, [name]: value }))
+    const { name, value, type, checked } = e.target
+    setFormData(prev => ({ ...prev, [name]: type === 'checkbox' ? checked : value }))
   }
 
   const handleLogoUpload = (e) => {
@@ -376,6 +378,21 @@ function AddTargetForm({ isOpen, onClose, onAdd, onEdit, sport, editTarget, user
                   </select>
                 </div>
               </div>
+
+              <div className="form-row">
+                <div className="form-group">
+                  <label className="checkbox-label">
+                    <input
+                      type="checkbox"
+                      name="allSchoolLead"
+                      checked={formData.allSchoolLead}
+                      onChange={handleInputChange}
+                    />
+                    All-School Deal Lead
+                  </label>
+                  <span className="checkbox-hint">Not a Select school — may be serviced by us (e.g. Sarasota, Charlotte)</span>
+                </div>
+              </div>
             </div>
           )}
 
@@ -482,17 +499,16 @@ function AddTargetForm({ isOpen, onClose, onAdd, onEdit, sport, editTarget, user
 
               <div className="form-row">
                 <div className="form-group">
-                  <label>Level</label>
+                  <label>Target Tier</label>
                   <select
                     name="level"
                     value={formData.level}
                     onChange={handleInputChange}
                   >
-                    <option value="">Select Level</option>
-                    <option value="Gold">Gold</option>
-                    <option value="Silver">Silver</option>
-                    <option value="Bronze">Bronze</option>
-                    <option value="Regional">Regional</option>
+                    <option value="">Select Tier</option>
+                    {(sport === 'football' ? FOOTBALL_PROGRAM_LEVELS : BASKETBALL_PROGRAM_LEVELS).map(lvl => (
+                      <option key={lvl} value={lvl}>{lvl}</option>
+                    ))}
                   </select>
                 </div>
               </div>

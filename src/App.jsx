@@ -466,6 +466,54 @@ function AdminPanel({ isOpen, onClose, allowedUsers }) {
   const [error, setError] = useState('')
   const { toast } = useToast()
 
+  // Basketball tier migration state
+  const [migrationState, setMigrationState] = useState('idle') // idle | loading | preview | confirming | done | error
+  const [migrationRecords, setMigrationRecords] = useState([])
+  const [migrationArchivedCount, setMigrationArchivedCount] = useState(0)
+  const [migrationAssignments, setMigrationAssignments] = useState({})
+  const [migrationDoneCount, setMigrationDoneCount] = useState(0)
+  const [migrationError, setMigrationError] = useState('')
+
+  const handleMigrationPreview = async () => {
+    setMigrationState('loading')
+    setMigrationError('')
+    try {
+      const { getBasketballTierMigrationPreview } = await import('./firebase')
+      const { records, archivedExcluded } = await getBasketballTierMigrationPreview()
+      const assignments = {}
+      records.forEach(r => { assignments[`${r.fbPath}/${r.id}`] = r.suggestedTier })
+      setMigrationRecords(records)
+      setMigrationArchivedCount(archivedExcluded)
+      setMigrationAssignments(assignments)
+      setMigrationState('preview')
+    } catch (err) {
+      setMigrationError('Failed to load preview: ' + err.message)
+      setMigrationState('error')
+    }
+  }
+
+  const handleMigrationConfirm = async () => {
+    setMigrationState('confirming')
+    try {
+      const { executeBasketballTierMigration } = await import('./firebase')
+      const filtered = Object.fromEntries(Object.entries(migrationAssignments).filter(([, v]) => v))
+      const count = await executeBasketballTierMigration(filtered)
+      setMigrationDoneCount(count)
+      setMigrationState('done')
+      toast.success(`Updated ${count} basketball record${count !== 1 ? 's' : ''}.`)
+    } catch (err) {
+      setMigrationError('Migration failed: ' + err.message)
+      setMigrationState('error')
+    }
+  }
+
+  const handleMigrationReset = () => {
+    setMigrationState('idle')
+    setMigrationRecords([])
+    setMigrationAssignments({})
+    setMigrationError('')
+  }
+
   const handleAddUser = async (e) => {
     e.preventDefault()
     if (!newEmail.trim()) return
@@ -534,6 +582,103 @@ function AdminPanel({ isOpen, onClose, allowedUsers }) {
                 </li>
               ))}
             </ul>
+          )}
+        </div>
+
+        <div className="admin-migration-section">
+          <h3>Update Basketball Tiers</h3>
+          <p className="admin-description">
+            Sets each school's new tier. Gold and Silver are pre-filled; Bronze and unset schools need a pick. Archived records excluded. Football is not affected.
+          </p>
+
+          {migrationState === 'idle' && (
+            <button className="migration-preview-btn" onClick={handleMigrationPreview}>
+              Preview Schools
+            </button>
+          )}
+
+          {migrationState === 'loading' && (
+            <p className="migration-status">Loading…</p>
+          )}
+
+          {(migrationState === 'preview' || migrationState === 'confirming') && (
+            <div className="migration-preview">
+              {migrationRecords.length === 0 ? (
+                <p className="migration-status">All records already on new tiers.</p>
+              ) : (
+                <>
+                  <p className="migration-count">
+                    {migrationRecords.length} record{migrationRecords.length !== 1 ? 's' : ''} to review
+                    {migrationArchivedCount > 0 && <span className="migration-archived-note"> · {migrationArchivedCount} archived excluded</span>}
+                  </p>
+                  <table className="migration-table">
+                    <thead>
+                      <tr>
+                        <th>School</th>
+                        <th>Type</th>
+                        <th>Was</th>
+                        <th>New Tier</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {migrationRecords.map(r => {
+                        const key = `${r.fbPath}/${r.id}`
+                        const val = migrationAssignments[key] ?? r.suggestedTier
+                        return (
+                          <tr key={key} className={!val ? 'migration-row-unset' : ''}>
+                            <td className="migration-name">{r.name}</td>
+                            <td className="migration-kind">{r.kind}</td>
+                            <td className="migration-was">{r.currentTier || <span className="migration-empty">—</span>}</td>
+                            <td>
+                              <select
+                                className="migration-tier-select"
+                                value={val}
+                                onChange={e => setMigrationAssignments(prev => ({ ...prev, [key]: e.target.value }))}
+                                disabled={migrationState === 'confirming'}
+                              >
+                                <option value="">— skip —</option>
+                                <option value="Sel3ct">Sel3ct</option>
+                                <option value="Stripes">Stripes</option>
+                                <option value="Regional">Regional</option>
+                              </select>
+                            </td>
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                  </table>
+                </>
+              )}
+
+              <div className="migration-actions">
+                {migrationRecords.length > 0 && (
+                  <button
+                    className="migration-confirm-btn"
+                    onClick={handleMigrationConfirm}
+                    disabled={migrationState === 'confirming'}
+                  >
+                    {migrationState === 'confirming' ? 'Updating…' : `Confirm & Update (${Object.values(migrationAssignments).filter(Boolean).length})`}
+                  </button>
+                )}
+                <button className="migration-cancel-btn" onClick={handleMigrationReset}>
+                  {migrationRecords.length === 0 ? 'Dismiss' : 'Cancel'}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {migrationState === 'done' && (
+            <div className="migration-done">
+              <p>✓ Updated {migrationDoneCount} record{migrationDoneCount !== 1 ? 's' : ''}.</p>
+              <button className="migration-cancel-btn" onClick={handleMigrationReset}>Dismiss</button>
+            </div>
+          )}
+
+          {migrationState === 'error' && (
+            <div className="migration-error">
+              <p>{migrationError}</p>
+              <button className="migration-cancel-btn" onClick={handleMigrationReset}>Retry</button>
+            </div>
           )}
         </div>
       </div>
@@ -1056,8 +1201,8 @@ function ReportsModal({ isOpen, onClose, programs, events, sport, allContractDet
       case 'location': return `${item.state || ''},${item.city || ''}`
       case 'region': return item.region || ''
       case 'level': {
-        const levelOrder = { 'Gold': 0, 'Silver': 1, 'Bronze': 2, 'Regional': 3 }
-        return levelOrder[item.level] ?? 4
+        const levelOrder = { 'Sel3ct': 0, 'Stripes': 1, 'Regional': 2, 'Gold': 3, 'Silver': 4, 'Bronze': 5 }
+        return levelOrder[item.level] ?? 6
       }
       case 'conference': return item.conference || ''
       case 'coach': return item.headCoach || ''
@@ -1203,7 +1348,7 @@ function ReportsModal({ isOpen, onClose, programs, events, sport, allContractDet
 
               <h3>Programs by Level</h3>
               <div className="report-level-breakdown">
-                {['Gold', 'Silver', 'Bronze', 'Regional'].map(level => {
+                {['Sel3ct', 'Stripes', 'Regional', 'Gold', 'Silver', 'Bronze'].map(level => {
                   const count = filtered.filter(p => p.level === level).length
                   if (count === 0) return null
                   return (

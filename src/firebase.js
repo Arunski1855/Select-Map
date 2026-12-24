@@ -847,4 +847,58 @@ export const markAllNotificationsRead = async (email, notifIds) => {
   await update(dbRef, updates)
 }
 
+// Basketball tier migration (admin, basketball only)
+// Known automatic mappings — others (Bronze, blank) require a manual choice
+const BASKETBALL_TIER_AUTO_MAP = { Gold: 'Stripes', Silver: 'Regional' }
+const BASKETBALL_NEW_TIERS = ['Sel3ct', 'Stripes', 'Regional']
+
+// Returns records that need attention: auto-mapped ones pre-filled, others left blank.
+// Active programs only (isArchived !== true). Targets included as-is (no archive flag).
+export const getBasketballTierMigrationPreview = async () => {
+  const { get } = await import('firebase/database')
+  const [progSnap, targSnap] = await Promise.all([
+    get(ref(database, 'programs/basketball')),
+    get(ref(database, 'targetPrograms/basketball')),
+  ])
+
+  const records = []
+  let archivedExcluded = 0
+
+  const scan = (snap, kind, fbPath) => {
+    if (!snap.exists()) return
+    for (const [id, record] of Object.entries(snap.val())) {
+      if (record.isArchived) { archivedExcluded++; continue }
+      const currentTier = record.level || ''
+      if (BASKETBALL_NEW_TIERS.includes(currentTier)) continue // already migrated
+      records.push({
+        id,
+        name: record.name || id,
+        kind,
+        fbPath,
+        currentTier,
+        suggestedTier: BASKETBALL_TIER_AUTO_MAP[currentTier] || '',
+      })
+    }
+  }
+
+  scan(progSnap, 'program', 'programs/basketball')
+  scan(targSnap, 'target', 'targetPrograms/basketball')
+  return { records, archivedExcluded }
+}
+
+// assignments: { '<fbPath>/<id>': newTier } — only records with a non-empty tier
+export const executeBasketballTierMigration = async (assignments) => {
+  const updates = {}
+  for (const [path, tier] of Object.entries(assignments)) {
+    if (tier && BASKETBALL_NEW_TIERS.includes(tier)) {
+      updates[`${path}/level`] = tier
+    }
+  }
+  if (Object.keys(updates).length > 0) {
+    const dbRef = ref(database)
+    await update(dbRef, updates)
+  }
+  return Object.keys(updates).length
+}
+
 export { database, auth, sanitizeEmailForKey }

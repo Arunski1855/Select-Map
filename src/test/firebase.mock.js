@@ -92,6 +92,20 @@ export const markAllNotificationsRead = async (email, notifIds) => {
   _notifyNotifSubs(email)
 }
 
+// Basketball tier migration stubs
+export const getBasketballTierMigrationPreview = async () => ({
+  archivedExcluded: 2,
+  records: [
+    { id: 'prog1', name: 'Sarasota HS',      kind: 'program', fbPath: 'programs/basketball', currentTier: 'Gold',   suggestedTier: 'Stripes'  },
+    { id: 'prog2', name: 'Charlotte HS',     kind: 'program', fbPath: 'programs/basketball', currentTier: 'Silver', suggestedTier: 'Regional' },
+    { id: 'tgt1',  name: 'Lakeview Academy', kind: 'target',  fbPath: 'targetPrograms/basketball', currentTier: 'Gold', suggestedTier: 'Stripes' },
+    { id: 'prog3', name: 'Combine Academy',  kind: 'program', fbPath: 'programs/basketball', currentTier: 'Bronze', suggestedTier: ''         },
+    { id: 'prog4', name: 'Westside Prep',    kind: 'program', fbPath: 'programs/basketball', currentTier: '',       suggestedTier: ''         },
+  ],
+})
+
+export const executeBasketballTierMigration = async (assignments) => Object.keys(assignments).length
+
 // Stubs for other firebase exports used by components we don't test here
 export const addTargetNote = async () => {}
 export const subscribeToTargetNotes = (a, b, cb) => { cb([]); return () => {} }
