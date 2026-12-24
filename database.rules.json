@@ -147,6 +147,25 @@
         // Only create, no modify or delete
         ".write": "auth != null && auth.token.email != null && root.child('allowedEmailLookup').child(auth.token.email.toLowerCase().replace(/\./g, ',')).exists() && !data.exists()"
       }
+    },
+
+    // Target action items - whitelisted access only
+    "targetActionItems": {
+      ".read": "auth != null && auth.token.email != null && root.child('allowedEmailLookup').child(auth.token.email.toLowerCase().replace(/\./g, ',')).exists()",
+      "$sport": {
+        "$targetId": {
+          ".write": "auth != null && auth.token.email != null && root.child('allowedEmailLookup').child(auth.token.email.toLowerCase().replace(/\./g, ',')).exists()"
+        }
+      }
+    },
+
+    // User notifications - each user reads only their own; any whitelisted user can write (to tag colleagues)
+    // Keys are sanitized emails: all dots replaced with commas
+    "userNotifications": {
+      "$sanitizedEmail": {
+        ".read": "auth != null && auth.token.email != null && auth.token.email.toLowerCase().replace(/\./g, ',') == $sanitizedEmail",
+        ".write": "auth != null && auth.token.email != null && root.child('allowedEmailLookup').child(auth.token.email.toLowerCase().replace(/\./g, ',')).exists()"
+      }
     }
   }
 }

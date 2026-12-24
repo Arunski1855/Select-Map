@@ -16,11 +16,23 @@ function getAdminApp() {
 const resend = new Resend(process.env.RESEND_API_KEY)
 const FROM_EMAIL = process.env.RESEND_FROM_EMAIL || 'ADI SEL3CT Map <noreply@example.com>'
 
+function esc(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+}
+
 function buildEmail({ fromUser, actionText, targetName, dueDate, sport }) {
-  const fromName = fromUser.split('@')[0]
-  const sportLabel = (sport || 'basketball').toUpperCase()
-  const dueLine = dueDate
-    ? `<tr><td style="padding:0 32px 0 32px;color:#999999;font-size:11px;font-family:'Arial Narrow',Arial,sans-serif;text-transform:uppercase;letter-spacing:1px;">Due</td></tr><tr><td style="padding:4px 32px 24px 32px;color:#E500A4;font-size:13px;font-family:'Arial Narrow',Arial,sans-serif;font-weight:700;letter-spacing:1px;">${dueDate}</td></tr>`
+  const fromName = esc(fromUser.split('@')[0])
+  const sportLabel = esc((sport || 'basketball').toUpperCase())
+  const safeAction = esc(actionText)
+  const safeTarget = esc(targetName)
+  const safeDue = esc(dueDate)
+  const dueLine = safeDue
+    ? `<tr><td style="padding:0 32px 0 32px;color:#999999;font-size:11px;font-family:'Arial Narrow',Arial,sans-serif;text-transform:uppercase;letter-spacing:1px;">Due</td></tr><tr><td style="padding:4px 32px 24px 32px;color:#E500A4;font-size:13px;font-family:'Arial Narrow',Arial,sans-serif;font-weight:700;letter-spacing:1px;">${safeDue}</td></tr>`
     : ''
 
   return `<!DOCTYPE html>
@@ -52,14 +64,14 @@ function buildEmail({ fromUser, actionText, targetName, dueDate, sport }) {
         <!-- Main headline -->
         <tr>
           <td style="background:#111111;padding:8px 32px 0 32px;border-left:1px solid #1a1a1a;border-right:1px solid #1a1a1a;">
-            <span style="font-family:'Arial Narrow',Arial,sans-serif;font-size:28px;font-weight:700;font-style:italic;text-transform:uppercase;letter-spacing:2px;color:#ffffff;line-height:1;">${fromName.toUpperCase()} TAGGED YOU</span>
+            <span style="font-family:'Arial Narrow',Arial,sans-serif;font-size:28px;font-weight:700;font-style:italic;text-transform:uppercase;letter-spacing:2px;color:#ffffff;line-height:1;">${fromName} TAGGED YOU</span>
           </td>
         </tr>
 
         <!-- School / target name -->
         <tr>
           <td style="background:#111111;padding:4px 32px 20px 32px;border-left:1px solid #1a1a1a;border-right:1px solid #1a1a1a;">
-            <span style="font-family:'Arial Narrow',Arial,sans-serif;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:2px;color:#E500A4;">${targetName || ''}</span>
+            <span style="font-family:'Arial Narrow',Arial,sans-serif;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:2px;color:#E500A4;">${safeTarget}</span>
           </td>
         </tr>
 
@@ -69,7 +81,7 @@ function buildEmail({ fromUser, actionText, targetName, dueDate, sport }) {
             <table width="100%" cellpadding="0" cellspacing="0">
               <tr>
                 <td style="background:#000000;border-left:3px solid #E500A4;padding:16px 20px;">
-                  <span style="font-family:'Arial Narrow',Arial,sans-serif;font-size:15px;color:#e0e0e0;line-height:1.5;">${actionText}</span>
+                  <span style="font-family:'Arial Narrow',Arial,sans-serif;font-size:15px;color:#e0e0e0;line-height:1.5;">${safeAction}</span>
                 </td>
               </tr>
             </table>
@@ -95,7 +107,7 @@ function buildEmail({ fromUser, actionText, targetName, dueDate, sport }) {
         <!-- Footer -->
         <tr>
           <td style="background:#0a0a0a;border:1px solid #1a1a1a;border-top:none;padding:16px 32px;">
-            <span style="font-family:'Arial Narrow',Arial,sans-serif;font-size:10px;color:#333333;text-transform:uppercase;letter-spacing:1px;">ADI SEL3CT MAP · Sent by ${fromUser}</span>
+            <span style="font-family:'Arial Narrow',Arial,sans-serif;font-size:10px;color:#333333;text-transform:uppercase;letter-spacing:1px;">ADI SEL3CT MAP · Sent by ${esc(fromUser)}</span>
           </td>
         </tr>
 

@@ -30,6 +30,8 @@ function ActionsTab({ targetId, sport, targetName, user, allowedUsers, isUserAll
   const [tagDropdownOpen, setTagDropdownOpen] = useState(false)
   const [actionLoading, setActionLoading] = useState(false)
   const [showActionForm, setShowActionForm] = useState(false)
+  const [actionError, setActionError] = useState(null)
+  const [notifWarning, setNotifWarning] = useState(null)
 
   // Subscribe to Firebase when editing an existing target
   useEffect(() => {
@@ -59,7 +61,9 @@ function ActionsTab({ targetId, sport, targetName, user, allowedUsers, isUserAll
     setTagInput('')
   }
 
-  const sendNotificationsForItem = (itemId, savedTargetId, text, savedTargetName) => {
+  const sendNotificationsForItem = async (itemId, savedTargetId, text, savedTargetName, dueDate) => {
+    let failed = 0
+    const token = await user.getIdToken().catch(() => null)
     for (const email of taggedUsers) {
       addUserNotification(email, {
         type: 'action_item',
@@ -70,8 +74,8 @@ function ActionsTab({ targetId, sport, targetName, user, allowedUsers, isUserAll
         targetName: savedTargetName,
         fromUser: user.email,
         timestamp: Date.now()
-      }).catch(() => {})
-      user.getIdToken().then(token =>
+      }).catch(() => { failed++ })
+      if (token) {
         fetch('/api/send-notification', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
@@ -80,44 +84,56 @@ function ActionsTab({ targetId, sport, targetName, user, allowedUsers, isUserAll
             fromUser: user.email,
             actionText: text,
             targetName: savedTargetName,
-            dueDate: newActionDue || null,
+            dueDate: dueDate || null,
             sport
           })
-        })
-      ).catch(() => {})
+        }).then(r => { if (!r.ok) failed++ }).catch(() => { failed++ })
+      } else {
+        failed++
+      }
     }
+    // Brief delay so fetch calls above have a chance to register failures
+    await new Promise(r => setTimeout(r, 1200))
+    if (failed > 0) setNotifWarning(`Action saved. ${failed} notification${failed > 1 ? 's' : ''} may not have been sent.`)
   }
 
   const handleAdd = async () => {
     if (!newActionText.trim() || !user) return
     setActionLoading(true)
+    setActionError(null)
+    const text = newActionText.trim()
+    const due = newActionDue
     try {
       if (targetId) {
         // Edit mode: write directly to Firebase
         const itemId = await addTargetActionItem(sport, targetId, {
-          text: newActionText.trim(),
+          text,
           author: user.email,
           taggedUsers,
-          dueDate: newActionDue || null,
+          dueDate: due || null,
           done: false,
           timestamp: Date.now(),
           targetName
         })
-        sendNotificationsForItem(itemId, targetId, newActionText.trim(), targetName)
+        resetForm()
+        if (taggedUsers.length > 0) sendNotificationsForItem(itemId, targetId, text, targetName, due)
       } else {
         // Add mode: buffer locally
         const pending = {
-          text: newActionText.trim(),
+          text,
           author: user.email,
           taggedUsers: [...taggedUsers],
-          dueDate: newActionDue || null,
+          dueDate: due || null,
           done: false,
           timestamp: Date.now()
         }
         setPendingItems(prev => [...prev, pending])
+        resetForm()
       }
-      resetForm()
-    } catch (err) { console.error(err) }
+    } catch (err) {
+      console.error('Action save failed:', err)
+      setActionError('Failed to save action item. Check your connection and try again.')
+    }
     setActionLoading(false)
   }
 
@@ -256,6 +272,19 @@ function ActionsTab({ targetId, sport, targetName, user, allowedUsers, isUserAll
             </div>
           )}
         </>
+      )}
+
+      {actionError && (
+        <div className="tdp-action-error" role="alert">
+          <span>{actionError}</span>
+          <button className="tdp-action-error-dismiss" onClick={() => setActionError(null)}>✕</button>
+        </div>
+      )}
+      {notifWarning && (
+        <div className="tdp-action-warning" role="status">
+          <span>{notifWarning}</span>
+          <button className="tdp-action-error-dismiss" onClick={() => setNotifWarning(null)}>✕</button>
+        </div>
       )}
 
       <div className="tdp-action-thread">

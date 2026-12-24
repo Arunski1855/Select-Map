@@ -8,6 +8,45 @@
   text-transform: uppercase;
 }
 
+.tdp-action-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: #1a0000;
+  border-left: 3px solid #cc0000;
+  color: #ff6666;
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+  padding: 8px 12px;
+  margin-bottom: 10px;
+}
+
+.tdp-action-warning {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: #1a1200;
+  border-left: 3px solid #cc8800;
+  color: #ccaa44;
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+  padding: 8px 12px;
+  margin-bottom: 10px;
+}
+
+.tdp-action-error-dismiss {
+  background: none;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  font-size: 0.85rem;
+  padding: 0 2px;
+  flex-shrink: 0;
+  opacity: 0.7;
+}
+
 /* TargetDetailPanel - dedicated styles */
 
 /* Root panel */
