@@ -8,7 +8,11 @@ import {
   subscribeToProgramActionItems,
   deleteProgramActionItem,
   updateProgramActionItemStatus,
-  addUserNotification
+  updateTargetActionItem,
+  addUserNotification,
+  uploadActionAttachment,
+  deleteActionAttachment,
+  validateAttachmentFile
 } from '../firebase'
 
 /**
@@ -36,10 +40,13 @@ function ActionsTab({ targetId, programId, sport, targetName, user, allowedUsers
   const [taggedUsers, setTaggedUsers] = useState([])
   const [tagInput, setTagInput] = useState('')
   const [tagDropdownOpen, setTagDropdownOpen] = useState(false)
+  const [attachmentFiles, setAttachmentFiles] = useState([]) // File[] for current form
+  const [attachmentError, setAttachmentError] = useState(null)
   const [actionLoading, setActionLoading] = useState(false)
   const [showActionForm, setShowActionForm] = useState(false)
   const [actionError, setActionError] = useState(null)
   const [notifWarning, setNotifWarning] = useState(null)
+  const fileInputRef = useRef(null)
 
   // Subscribe to Firebase when editing an existing target or program
   useEffect(() => {
@@ -76,9 +83,31 @@ function ActionsTab({ targetId, programId, sport, targetName, user, allowedUsers
     setNewActionDue('')
     setTaggedUsers([])
     setTagInput('')
+    setAttachmentFiles([])
+    setAttachmentError(null)
+    if (fileInputRef.current) fileInputRef.current.value = ''
   }
 
-  const sendNotificationsForItem = async (itemId, savedEntityId, text, savedTargetName, dueDate) => {
+  const handleFileChange = (e) => {
+    const files = Array.from(e.target.files || [])
+    const errors = []
+    const valid = []
+    for (const f of files) {
+      const err = validateAttachmentFile(f)
+      if (err) errors.push(`${f.name}: ${err}`)
+      else if (!attachmentFiles.some(a => a.name === f.name && a.size === f.size)) valid.push(f)
+    }
+    if (errors.length) setAttachmentError(errors.join(' · '))
+    else setAttachmentError(null)
+    if (valid.length) setAttachmentFiles(prev => [...prev, ...valid])
+    if (fileInputRef.current) fileInputRef.current.value = ''
+  }
+
+  const removeAttachmentFile = (file) => {
+    setAttachmentFiles(prev => prev.filter(f => f !== file))
+  }
+
+  const sendNotificationsForItem = async (itemId, savedEntityId, text, savedTargetName, dueDate, hasAttachment) => {
     let failed = 0
     const token = await user.getIdToken().catch(() => null)
     for (const email of taggedUsers) {
@@ -90,6 +119,7 @@ function ActionsTab({ targetId, programId, sport, targetName, user, allowedUsers
         sport,
         targetName: savedTargetName,
         fromUser: user.email,
+        hasAttachment: !!hasAttachment,
         timestamp: Date.now()
       }).catch(() => { failed++ })
       if (token) {
@@ -102,7 +132,8 @@ function ActionsTab({ targetId, programId, sport, targetName, user, allowedUsers
             actionText: text,
             targetName: savedTargetName,
             dueDate: dueDate || null,
-            sport
+            sport,
+            hasAttachment: !!hasAttachment
           })
         }).then(r => { if (!r.ok) failed++ }).catch(() => { failed++ })
         // Push notification (best-effort, doesn't count toward failed)
@@ -121,7 +152,6 @@ function ActionsTab({ targetId, programId, sport, targetName, user, allowedUsers
         failed++
       }
     }
-    // Brief delay so fetch calls above have a chance to register failures
     await new Promise(r => setTimeout(r, 1200))
     if (failed > 0) setNotifWarning(`Action saved. ${failed} notification${failed > 1 ? 's' : ''} may not have been sent.`)
   }
@@ -132,6 +162,7 @@ function ActionsTab({ targetId, programId, sport, targetName, user, allowedUsers
     setActionError(null)
     const text = newActionText.trim()
     const due = newActionDue
+    const files = [...attachmentFiles]
     try {
       if (entityId) {
         // Edit/program mode: write directly to Firebase
@@ -145,17 +176,28 @@ function ActionsTab({ targetId, programId, sport, targetName, user, allowedUsers
           timestamp: Date.now(),
           targetName
         })
+        // Upload attachments and patch the item (targets only)
+        let attachments = []
+        if (!isProg && files.length > 0) {
+          attachments = await uploadAttachmentsForItem(sport, entityId, itemId, files)
+          if (attachments.length > 0) {
+            await updateTargetActionItem(sport, entityId, itemId, { attachments })
+          }
+        }
         resetForm()
-        if (taggedUsers.length > 0) sendNotificationsForItem(itemId, entityId, text, targetName, due)
+        if (taggedUsers.length > 0) {
+          sendNotificationsForItem(itemId, entityId, text, targetName, due, attachments.length > 0)
+        }
       } else {
-        // Add mode: buffer in parent state
+        // Add mode: buffer in parent state; store File objects for later upload
         const pending = {
           text,
           author: user.email,
           taggedUsers: [...taggedUsers],
           dueDate: due || null,
           done: false,
-          timestamp: Date.now()
+          timestamp: Date.now(),
+          pendingAttachmentFiles: files
         }
         if (onPendingChange) onPendingChange([...pendingItems, pending])
         resetForm()
@@ -165,6 +207,31 @@ function ActionsTab({ targetId, programId, sport, targetName, user, allowedUsers
       setActionError('Failed to save action item. Check your connection and try again.')
     }
     setActionLoading(false)
+  }
+
+  const uploadAttachmentsForItem = async (aSport, aTargetId, itemId, files) => {
+    const results = []
+    for (const file of files) {
+      try {
+        const att = await uploadActionAttachment(aSport, aTargetId, itemId, file)
+        results.push(att)
+      } catch (err) {
+        console.error('Attachment upload failed:', file.name, err)
+      }
+    }
+    return results
+  }
+
+  const handleRemoveAttachment = async (item, att) => {
+    if (!targetId) return
+    if (!window.confirm(`Remove "${att.name}"?`)) return
+    try {
+      if (att.path) await deleteActionAttachment(att.path)
+      const updated = (item.attachments || []).filter(a => a.path !== att.path)
+      await updateTargetActionItem(sport, targetId, item.id, { attachments: updated })
+    } catch (err) {
+      console.error('Remove attachment failed:', err)
+    }
   }
 
   const handleToggleDone = async (item) => {
@@ -177,8 +244,16 @@ function ActionsTab({ targetId, programId, sport, targetName, user, allowedUsers
   const handleDelete = async (item) => {
     if (entityId) {
       if (!window.confirm('Delete this action item?')) return
-      const deleteFn = isProg ? deleteProgramActionItem : deleteTargetActionItem
-      try { await deleteFn(sport, entityId, item.id) }
+      try {
+        // Delete any attachments first (targets only)
+        if (!isProg) {
+          for (const att of (item.attachments || [])) {
+            if (att.path) await deleteActionAttachment(att.path).catch(() => {})
+          }
+        }
+        const deleteFn = isProg ? deleteProgramActionItem : deleteTargetActionItem
+        await deleteFn(sport, entityId, item.id)
+      }
       catch (err) { console.error(err) }
     } else {
       if (onPendingChange) onPendingChange(pendingItems.filter(p => p !== item))
@@ -199,6 +274,12 @@ function ActionsTab({ targetId, programId, sport, targetName, user, allowedUsers
     } else if (e.key === 'Backspace' && !tagInput && taggedUsers.length > 0) {
       setTaggedUsers(prev => prev.slice(0, -1))
     }
+  }
+
+  const formatBytes = (bytes) => {
+    if (bytes < 1024) return `${bytes} B`
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
   }
 
   // Combine Firebase items (edit/program mode) or pending items from parent (add mode)
@@ -300,6 +381,48 @@ function ActionsTab({ targetId, programId, sport, targetName, user, allowedUsers
                     onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault() }}
                   />
                 </div>
+
+                {/* Attachments */}
+                <div>
+                  <label className="tdp-action-form-label">Attachments</label>
+                  <div className="tdp-attach-row">
+                    <button
+                      type="button"
+                      className="tdp-attach-btn"
+                      onClick={() => fileInputRef.current?.click()}
+                    >
+                      <span className="tdp-attach-icon">📎</span> Attach File
+                    </button>
+                    <span className="tdp-attach-hint">PDF, image, Word or Excel · 10 MB max</span>
+                  </div>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept=".pdf,.jpg,.jpeg,.png,.gif,.webp,.doc,.docx,.xls,.xlsx"
+                    multiple
+                    style={{ display: 'none' }}
+                    onChange={handleFileChange}
+                  />
+                  {attachmentError && (
+                    <div className="tdp-attach-error">{attachmentError}</div>
+                  )}
+                  {attachmentFiles.length > 0 && (
+                    <div className="tdp-attach-chips">
+                      {attachmentFiles.map((f, i) => (
+                        <span key={i} className="tdp-attach-chip">
+                          <span className="tdp-attach-chip-name">{f.name}</span>
+                          <span className="tdp-attach-chip-size">{formatBytes(f.size)}</span>
+                          <button
+                            type="button"
+                            className="tdp-tag-chip-remove"
+                            onClick={() => removeAttachmentFile(f)}
+                          >&times;</button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
                 <div className="tdp-action-form-footer">
                   <button type="button" className="tdp-action-cancel-btn" onClick={resetForm}>Cancel</button>
                   <button
@@ -344,6 +467,8 @@ function ActionsTab({ targetId, programId, sport, targetName, user, allowedUsers
             const key = item.id || idx
             const isDue = item.dueDate && !item.done
             const isLate = isDue && new Date(item.dueDate + 'T00:00:00') < new Date()
+            const savedAttachments = item.attachments || []
+            const pendingFiles = item.pendingAttachmentFiles || []
             return (
               <div key={key} ref={el => { if (item.id) itemRefs.current[item.id] = el }} className={`tdp-action-item ${item.done ? 'done' : 'open'}${item.id === scrollToItemId ? ' highlighted' : ''}`}>
                 <div className="tdp-thread-spine">
@@ -387,6 +512,43 @@ function ActionsTab({ targetId, programId, sport, targetName, user, allowedUsers
                       </span>
                     )}
                   </div>
+                  {/* Saved attachments (edit mode) */}
+                  {savedAttachments.length > 0 && (
+                    <div className="tdp-attach-chips tdp-attach-chips--saved">
+                      {savedAttachments.map((att, i) => (
+                        <span key={i} className="tdp-attach-chip tdp-attach-chip--saved">
+                          <span className="tdp-attach-chip-icon">📎</span>
+                          <a
+                            href={att.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="tdp-attach-chip-link"
+                          >{att.name}</a>
+                          <span className="tdp-attach-chip-size">{formatBytes(att.size)}</span>
+                          {isUserAllowed && (
+                            <button
+                              type="button"
+                              className="tdp-tag-chip-remove"
+                              onClick={() => handleRemoveAttachment(item, att)}
+                              aria-label={`Remove ${att.name}`}
+                            >&times;</button>
+                          )}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  {/* Pending files (add mode, not yet uploaded) */}
+                  {pendingFiles.length > 0 && (
+                    <div className="tdp-attach-chips tdp-attach-chips--pending">
+                      {pendingFiles.map((f, i) => (
+                        <span key={i} className="tdp-attach-chip tdp-attach-chip--pending">
+                          <span className="tdp-attach-chip-icon">📎</span>
+                          <span className="tdp-attach-chip-name">{f.name}</span>
+                          <span className="tdp-attach-chip-size">{formatBytes(f.size)}</span>
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 </div>
               </div>
             )
