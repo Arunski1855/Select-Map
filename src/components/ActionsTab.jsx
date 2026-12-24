@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react'
+import { upload } from '@vercel/blob/client'
 import {
   addTargetActionItem,
   subscribeToTargetActionItems,
@@ -10,10 +11,22 @@ import {
   updateProgramActionItemStatus,
   updateTargetActionItem,
   addUserNotification,
-  uploadActionAttachment,
-  deleteActionAttachment,
-  validateAttachmentFile
 } from '../firebase'
+
+const ALLOWED_ATTACHMENT_TYPES = [
+  'application/pdf',
+  'image/jpeg', 'image/png', 'image/gif', 'image/webp',
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.ms-excel',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+]
+
+function validateAttachmentFile(file) {
+  if (file.size > 10 * 1024 * 1024) return 'File must be under 10 MB'
+  if (!ALLOWED_ATTACHMENT_TYPES.includes(file.type)) return 'Only PDF, images, Word and Excel files are allowed'
+  return null
+}
 
 /**
  * Shared Actions tab used in TargetDetailPanel, AddTargetForm, and DetailPanel.
@@ -209,12 +222,18 @@ function ActionsTab({ targetId, programId, sport, targetName, user, allowedUsers
     setActionLoading(false)
   }
 
-  const uploadAttachmentsForItem = async (aSport, aTargetId, itemId, files) => {
+  const uploadAttachmentsForItem = async (_aSport, _aTargetId, _itemId, files) => {
+    const idToken = await user.getIdToken().catch(() => null)
+    if (!idToken) return []
     const results = []
     for (const file of files) {
       try {
-        const att = await uploadActionAttachment(aSport, aTargetId, itemId, file)
-        results.push(att)
+        const blob = await upload(file.name, file, {
+          access: 'private',
+          handleUploadUrl: '/api/upload-attachment',
+          clientPayload: idToken,
+        })
+        results.push({ name: file.name, size: file.size, type: file.type, pathname: blob.pathname })
       } catch (err) {
         console.error('Attachment upload failed:', file.name, err)
       }
@@ -222,12 +241,38 @@ function ActionsTab({ targetId, programId, sport, targetName, user, allowedUsers
     return results
   }
 
+  const openAttachment = async (att) => {
+    try {
+      const idToken = await user.getIdToken()
+      const res = await fetch(`/api/get-attachment?pathname=${encodeURIComponent(att.pathname)}`, {
+        headers: { Authorization: `Bearer ${idToken}` },
+      })
+      if (!res.ok) throw new Error(await res.text())
+      const blob = await res.blob()
+      const objUrl = URL.createObjectURL(blob)
+      window.open(objUrl, '_blank')
+      setTimeout(() => URL.revokeObjectURL(objUrl), 60000)
+    } catch (err) {
+      console.error('Open attachment failed:', err)
+      alert('Could not open file. Please try again.')
+    }
+  }
+
   const handleRemoveAttachment = async (item, att) => {
     if (!targetId) return
     if (!window.confirm(`Remove "${att.name}"?`)) return
     try {
-      if (att.path) await deleteActionAttachment(att.path)
-      const updated = (item.attachments || []).filter(a => a.path !== att.path)
+      if (att.pathname) {
+        const idToken = await user.getIdToken().catch(() => null)
+        if (idToken) {
+          await fetch('/api/delete-attachment', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` },
+            body: JSON.stringify({ pathname: att.pathname }),
+          })
+        }
+      }
+      const updated = (item.attachments || []).filter(a => a.pathname !== att.pathname)
       await updateTargetActionItem(sport, targetId, item.id, { attachments: updated })
     } catch (err) {
       console.error('Remove attachment failed:', err)
@@ -245,10 +290,16 @@ function ActionsTab({ targetId, programId, sport, targetName, user, allowedUsers
     if (entityId) {
       if (!window.confirm('Delete this action item?')) return
       try {
-        // Delete any attachments first (targets only)
+        // Delete any attachments first (targets only, via Vercel Blob API)
         if (!isProg) {
+          const idToken = await user.getIdToken().catch(() => null)
           for (const att of (item.attachments || [])) {
-            if (att.path) await deleteActionAttachment(att.path).catch(() => {})
+            if (att.pathname && idToken) {
+              fetch('/api/delete-attachment', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` },
+                body: JSON.stringify({ pathname: att.pathname }),
+              }).catch(() => {})
           }
         }
         const deleteFn = isProg ? deleteProgramActionItem : deleteTargetActionItem
@@ -518,12 +569,11 @@ function ActionsTab({ targetId, programId, sport, targetName, user, allowedUsers
                       {savedAttachments.map((att, i) => (
                         <span key={i} className="tdp-attach-chip tdp-attach-chip--saved">
                           <span className="tdp-attach-chip-icon">📎</span>
-                          <a
-                            href={att.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
+                          <button
+                            type="button"
                             className="tdp-attach-chip-link"
-                          >{att.name}</a>
+                            onClick={() => openAttachment(att)}
+                          >{att.name}</button>
                           <span className="tdp-attach-chip-size">{formatBytes(att.size)}</span>
                           {isUserAllowed && (
                             <button
