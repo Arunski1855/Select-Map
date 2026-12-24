@@ -12,8 +12,8 @@
 //
 // ENV VARS REQUIRED (Vercel):
 //   BRIEFING_WRITE_SECRET        — shared secret; also set in this Claude project's environment
-//   FIREBASE_SERVICE_ACCOUNT     — JSON string of Firebase Admin SDK service account key
-//   FIREBASE_DATABASE_URL        — Realtime Database URL (same as VITE_FIREBASE_DATABASE_URL)
+//   FIREBASE_SERVICE_ACCOUNT     — JSON string of Firebase Admin SDK service account key (already set)
+//   VITE_FIREBASE_DATABASE_URL   — Realtime Database URL (already set for all environments)
 
 import { timingSafeEqual } from 'crypto';
 import { initializeApp, cert, getApps } from 'firebase-admin/app';
@@ -28,7 +28,7 @@ function getDb() {
   if (!getApps().length) {
     initializeApp({
       credential: cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)),
-      databaseURL: process.env.FIREBASE_DATABASE_URL,
+      databaseURL: process.env.VITE_FIREBASE_DATABASE_URL,
     });
   }
   return getDatabase();

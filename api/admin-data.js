@@ -24,7 +24,7 @@ function initAdmin() {
   if (!getApps().length) {
     initializeApp({
       credential: cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)),
-      databaseURL: process.env.FIREBASE_DATABASE_URL,
+      databaseURL: process.env.VITE_FIREBASE_DATABASE_URL,
     });
   }
 }

@@ -148,7 +148,10 @@ export const editProgram = async (sport, program) => {
   }
 
   try {
-    await set(programRef, program)
+    // Strip briefing-reader-only sub-collections so an edit never wipes them.
+    // gameResults is a push list written by the daily briefing reader, not the edit form.
+    const { gameResults, ...editableFields } = program
+    await update(programRef, editableFields)
     logger.log('Edit successful!')
   } catch (error) {
     logger.error('Edit program error:', error.code, error.message)
