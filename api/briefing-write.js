@@ -15,12 +15,14 @@
 //   FIREBASE_SERVICE_ACCOUNT     — JSON string of Firebase Admin SDK service account key
 //   FIREBASE_DATABASE_URL        — Realtime Database URL (same as VITE_FIREBASE_DATABASE_URL)
 
+import { timingSafeEqual } from 'crypto';
 import { initializeApp, cert, getApps } from 'firebase-admin/app';
 import { getDatabase } from 'firebase-admin/database';
 
 const ALLOWED_SPORTS = new Set(['basketball']);
 const ALLOWED_UPDATE_TYPES = new Set(['ranking', 'result']);
 const BRIEFING_SUBJECT_PREFIX = 'adiSEL3CT Briefing:';
+const MAX_UPDATES_PER_CALL = 50;
 
 function getDb() {
   if (!getApps().length) {
@@ -35,17 +37,22 @@ function getDb() {
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).end();
 
-  // ── Auth ────────────────────────────────────────────────────────────────────
-  const auth = (req.headers['authorization'] || '').replace(/^Bearer\s+/, '');
-  if (!auth || auth !== process.env.BRIEFING_WRITE_SECRET) {
-    return res.status(401).json({ error: 'Unauthorized' });
-  }
+  // ── Auth (constant-time comparison) ─────────────────────────────────────────
+  const provided = (req.headers['authorization'] || '').replace(/^Bearer\s+/, '');
+  const expected = process.env.BRIEFING_WRITE_SECRET || '';
+  const match = provided.length > 0 &&
+    expected.length > 0 &&
+    provided.length === expected.length &&
+    timingSafeEqual(Buffer.from(provided), Buffer.from(expected));
+  if (!match) return res.status(401).json({ error: 'Unauthorized' });
 
   // ── Input validation ────────────────────────────────────────────────────────
   const { updates, briefingDate, briefingSubject, sport = 'basketball' } = req.body ?? {};
 
   if (!Array.isArray(updates) || updates.length === 0)
     return res.status(400).json({ error: 'updates must be a non-empty array' });
+  if (updates.length > MAX_UPDATES_PER_CALL)
+    return res.status(400).json({ error: `Too many updates in one call (max ${MAX_UPDATES_PER_CALL})` });
   if (!ALLOWED_SPORTS.has(sport))
     return res.status(400).json({ error: `sport must be one of: ${[...ALLOWED_SPORTS].join(', ')}` });
   if (!briefingDate || !/^\d{4}-\d{2}-\d{2}$/.test(briefingDate))
@@ -176,7 +183,8 @@ async function writeLive({ db, sport, update, briefingDate, programs }) {
     };
     const logRef = await db.ref(`updateLog/${sport}/${programId}`).push(logEntry);
 
-    await db.ref(`programs/${sport}/${programId}/historicals`).push({
+    // Write to gameResults (push list under the program node, covered by programs rule)
+    await db.ref(`programs/${sport}/${programId}/gameResults`).push({
       opponent: update.opponent,
       score: update.score,
       outcome: update.outcome,         // 'W' | 'L'

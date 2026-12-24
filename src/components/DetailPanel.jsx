@@ -1335,6 +1335,28 @@ function DetailPanel({ program: initialProgram, mtZionPrograms, sport, isOpen, o
           </div>
         )}
 
+        {/* Game Results — written by daily briefing reader */}
+        {activeDetailTab === 'overview' && program?.gameResults && (() => {
+          const games = Object.values(program.gameResults)
+            .sort((a, b) => (b.gameDate || '').localeCompare(a.gameDate || ''))
+          return (
+            <div className="detail-social-section">
+              <div className="detail-section-label">GAME RESULTS</div>
+              <div className="game-results-list">
+                {games.map((g, i) => (
+                  <div key={i} className={`game-result-row game-${g.outcome?.toLowerCase()}`}>
+                    <span className={`game-outcome ${g.outcome === 'W' ? 'win' : 'loss'}`}>{g.outcome}</span>
+                    <span className="game-opponent">{g.opponent}</span>
+                    <span className="game-score">{g.score}</span>
+                    {g.event && <span className="game-event">{g.event}</span>}
+                    {g.gameDate && <span className="game-date">{g.gameDate}</span>}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )
+        })()}
+
         {activeDetailTab === 'intel' && (
           <div className="detail-intel-tab">
             {!isUserAllowed ? (

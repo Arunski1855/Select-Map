@@ -103,7 +103,7 @@ async function handler(req) {
         programs[programId].ranking = String(update.value);
       } else if (type === 'result') {
         const hKey = `result_${Date.now()}`;
-        set(store, `programs/basketball/${programId}/historicals/${hKey}`, {
+        set(store, `programs/basketball/${programId}/gameResults/${hKey}`, {
           opponent: update.opponent, score: update.score, outcome: update.outcome,
           event: update.event, gameDate: update.gameDate, standouts: update.standouts ?? [],
           source, addedBy: 'briefing-reader',
@@ -245,7 +245,7 @@ async function run() {
     });
     assert('returns 200', r.status === 200, r.status);
     assert('written = 1', r.body.written === 1, r.body.written);
-    const hist = get(store, 'programs/basketball/columbus-hs/historicals');
+    const hist = get(store, 'programs/basketball/columbus-hs/gameResults');
     const entry = Object.values(hist || {})[0];
     assert('historical entry written', entry?.opponent === 'Millennium', entry?.opponent);
     assert('historical has standouts', Array.isArray(entry?.standouts), entry?.standouts);
@@ -289,7 +289,7 @@ async function run() {
     assert('pending = 1', r.body.pending === 1, r.body.pending);
     const rank = get(store, 'programs/basketball/petersburg-hs/ranking');
     assert('petersburg ranking updated to #19', rank === '#19', rank);
-    const hist = get(store, 'programs/basketball/petersburg-hs/historicals');
+    const hist = get(store, 'programs/basketball/petersburg-hs/gameResults');
     assert('petersburg result written', !!hist && Object.values(hist).some(e => e.opponent === 'Oak Hill Academy'), !!hist);
   }
 
