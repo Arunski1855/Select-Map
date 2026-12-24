@@ -1,7 +1,19 @@
 import { Resend } from 'resend'
+import { initializeApp, getApps, cert } from 'firebase-admin/app'
+import { getAuth } from 'firebase-admin/auth'
+import { getDatabase } from 'firebase-admin/database'
+
+// Initialize Firebase Admin once per cold start
+function getAdminApp() {
+  if (getApps().length > 0) return getApps()[0]
+  const serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)
+  return initializeApp({
+    credential: cert(serviceAccount),
+    databaseURL: process.env.VITE_FIREBASE_DATABASE_URL || serviceAccount.databaseURL,
+  })
+}
 
 const resend = new Resend(process.env.RESEND_API_KEY)
-
 const FROM_EMAIL = process.env.RESEND_FROM_EMAIL || 'ADI SEL3CT Map <noreply@example.com>'
 
 function buildEmail({ fromUser, actionText, targetName, dueDate, sport }) {
@@ -102,22 +114,75 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' })
   }
 
-  if (!process.env.RESEND_API_KEY) {
-    return res.status(503).json({ error: 'Email not configured' })
+  // Require Firebase Admin to be configured before accepting any request
+  if (!process.env.FIREBASE_SERVICE_ACCOUNT) {
+    return res.status(503).json({ error: 'Server auth not configured' })
   }
 
+  // 1. Verify Firebase Auth ID token from Authorization header
+  const authHeader = req.headers.authorization || ''
+  const idToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : null
+  if (!idToken) {
+    return res.status(401).json({ error: 'Missing auth token' })
+  }
+
+  let callerEmail
+  try {
+    const app = getAdminApp()
+    const decoded = await getAuth(app).verifyIdToken(idToken)
+    callerEmail = decoded.email?.toLowerCase()
+    if (!callerEmail) throw new Error('No email in token')
+  } catch {
+    return res.status(401).json({ error: 'Invalid auth token' })
+  }
+
+  // 2. Verify caller and recipient are both on the allowedUsers list
   const { toEmail, fromUser, actionText, targetName, dueDate, sport } = req.body
 
   if (!toEmail || !fromUser || !actionText) {
     return res.status(400).json({ error: 'Missing required fields' })
   }
 
+  // fromUser in the body must match the authenticated caller
+  if (fromUser.toLowerCase() !== callerEmail) {
+    return res.status(403).json({ error: 'fromUser does not match authenticated user' })
+  }
+
+  try {
+    const app = getAdminApp()
+    const db = getDatabase(app)
+    const snap = await db.ref('allowedUsers').get()
+    const allowedEmails = new Set()
+    if (snap.exists()) {
+      snap.forEach(child => {
+        const v = child.val()
+        const email = (typeof v === 'string' ? v : v?.email || '').toLowerCase()
+        if (email) allowedEmails.add(email)
+      })
+    }
+
+    if (!allowedEmails.has(callerEmail)) {
+      return res.status(403).json({ error: 'Caller not in allowed users' })
+    }
+    if (!allowedEmails.has(toEmail.toLowerCase())) {
+      return res.status(403).json({ error: 'Recipient not in allowed users' })
+    }
+  } catch (err) {
+    console.error('allowedUsers check failed:', err)
+    return res.status(500).json({ error: 'Auth check failed' })
+  }
+
+  if (!process.env.RESEND_API_KEY) {
+    return res.status(503).json({ error: 'Email not configured' })
+  }
+
+  // 3. Send email
   try {
     const { data, error } = await resend.emails.send({
       from: FROM_EMAIL,
       to: toEmail,
-      subject: `${fromUser.split('@')[0]} tagged you on an action item${targetName ? ` · ${targetName}` : ''}`,
-      html: buildEmail({ fromUser, actionText, targetName, dueDate, sport }),
+      subject: `${callerEmail.split('@')[0]} tagged you on an action item${targetName ? ` · ${targetName}` : ''}`,
+      html: buildEmail({ fromUser: callerEmail, actionText, targetName, dueDate, sport }),
     })
 
     if (error) {

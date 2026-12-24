@@ -189,18 +189,23 @@ function TargetDetailPanel({ target, sport, isOpen, onClose, isUserAllowed, user
           timestamp: Date.now()
         })
         // Fire email non-blocking — failure does not prevent action item save
-        fetch('/api/send-notification', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            toEmail: email,
-            fromUser: user.email,
-            actionText: newActionText.trim(),
-            targetName: target.name,
-            dueDate: newActionDue || null,
-            sport
+        user.getIdToken().then(token =>
+          fetch('/api/send-notification', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${token}`
+            },
+            body: JSON.stringify({
+              toEmail: email,
+              fromUser: user.email,
+              actionText: newActionText.trim(),
+              targetName: target.name,
+              dueDate: newActionDue || null,
+              sport
+            })
           })
-        }).catch(() => {/* email optional — ignore silently */})
+        ).catch(() => {/* email optional — ignore silently */})
       }
       setNewActionText('')
       setNewActionDue('')
