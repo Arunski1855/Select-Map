@@ -75,7 +75,7 @@ export const exportTargetsCSV = (targets, sport = 'basketball') => {
  */
 export const exportRenewalsCSV = async (sport = 'basketball') => {
   const database = getDatabase()
-  const currentYear = new Date().getFullYear()
+  const renewalYear = new Date().getFullYear() + 1
 
   // Fetch basketball programs and contracts in parallel
   const [programsSnap, contractsSnap] = await Promise.all([
@@ -88,10 +88,10 @@ export const exportRenewalsCSV = async (sport = 'basketball') => {
 
   const isExpiring = (contract) => {
     if (!contract) return false
-    if (contract[`contractExpiring${currentYear}`]) return true
+    if (contract[`contractExpiring${renewalYear}`]) return true
     const years = contract.term?.match(/\b(20\d{2})\b/g)?.map(Number) || []
     const termEndYear = years.length > 0 ? Math.max(...years) : null
-    return termEndYear === currentYear
+    return termEndYear === renewalYear
   }
 
   const expiringPrograms = programs.filter(p => isExpiring(allContracts[p.id]))
@@ -120,7 +120,7 @@ export const exportRenewalsCSV = async (sport = 'basketball') => {
       c.travelStipend || '',
       c.productAllotment || '',
       c.incentiveStructure || '',
-      `Expiring ${currentYear}`,
+      `Expiring ${renewalYear}`,
       c.lastUpdated ? new Date(c.lastUpdated).toLocaleDateString('en-US') : '',
       p.tcaStoreUrl || '',
       p.website || '',
