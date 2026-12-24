@@ -10,12 +10,17 @@
  *   programs/basketball/*        (directory)
  *   targetPrograms/basketball/*  (target pipeline)
  *
- * Usage: node scripts/migrate-basketball-tiers.js
+ * Usage:
+ *   MIGRATE_EMAIL=you@example.com MIGRATE_PASSWORD=yourpassword \
+ *     node scripts/migrate-basketball-tiers.js
+ *
+ * The email must be whitelisted in Firebase allowedEmailLookup.
  * Run locally where you have Firebase access.
  */
 
 import { initializeApp } from 'firebase/app'
 import { getDatabase, ref, get, update } from 'firebase/database'
+import { getAuth, signInWithEmailAndPassword } from 'firebase/auth'
 
 const firebaseConfig = {
   apiKey: "AIzaSyA_PDWSGaGLKIsjrCSdP0T0A3TUJqGQcuc",
@@ -34,6 +39,18 @@ const TIER_MAP = {
 
 const app = initializeApp(firebaseConfig)
 const db = getDatabase(app)
+const auth = getAuth(app)
+
+const email = process.env.MIGRATE_EMAIL
+const password = process.env.MIGRATE_PASSWORD
+if (!email || !password) {
+  console.error('Set MIGRATE_EMAIL and MIGRATE_PASSWORD before running this script.')
+  process.exit(1)
+}
+
+console.log(`Signing in as ${email}…`)
+await signInWithEmailAndPassword(auth, email, password)
+console.log('Signed in.\n')
 
 async function migratePath(path, label) {
   const snap = await get(ref(db, path))

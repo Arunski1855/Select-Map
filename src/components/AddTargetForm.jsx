@@ -1,7 +1,10 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { createPortal } from 'react-dom'
 import './AddProgramForm.css'
+import './TargetDetailPanel.css'
 import { US_STATES, CA_PROVINCES, REGION_LIST, PIPELINE_STATUSES, PRIORITIES, BASKETBALL_PROGRAM_LEVELS, FOOTBALL_PROGRAM_LEVELS } from '../constants'
+import { addTargetActionItem, addUserNotification } from '../firebase'
+import ActionsTab from './ActionsTab'
 
 const COMPETITION_OPTIONS = ['Nike', 'Under Armour', 'Jordan', 'New Balance', 'Puma', 'None/Unknown', 'Other']
 
@@ -46,18 +49,22 @@ const initialFormState = {
   notes: ''
 }
 
-function AddTargetForm({ isOpen, onClose, onAdd, onEdit, sport, editTarget }) {
+function AddTargetForm({ isOpen, onClose, onAdd, onEdit, sport, editTarget, user, allowedUsers, isUserAllowed }) {
   const [formData, setFormData] = useState(initialFormState)
   const [logoPreview, setLogoPreview] = useState(null)
   const [logoData, setLogoData] = useState(null)
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState('')
   const [activeSection, setActiveSection] = useState('basic')
+  const [pendingActions, setPendingActions] = useState([])
+
+  const handlePendingChange = useCallback((items) => setPendingActions(items), [])
 
   const isEditMode = !!editTarget
 
   // Populate form when editing
   useEffect(() => {
+    setPendingActions([])
     if (editTarget) {
       setFormData({
         name: editTarget.name || '',
@@ -178,16 +185,49 @@ function AddTargetForm({ isOpen, onClose, onAdd, onEdit, sport, editTarget }) {
         coordinates
       }
 
+      let savedId = editTarget?.id
       if (isEditMode) {
         await onEdit({ ...editTarget, ...targetData })
       } else {
-        await onAdd(targetData)
+        savedId = await onAdd(targetData)
+        // Flush buffered action items now that we have a target ID
+        if (savedId && pendingActions.length > 0 && user) {
+          for (const action of pendingActions) {
+            const itemId = await addTargetActionItem(sport, savedId, {
+              ...action,
+              targetName: formData.name,
+              done: false
+            }).catch(() => null)
+            if (itemId) {
+              for (const email of (action.taggedUsers || [])) {
+                addUserNotification(email, {
+                  type: 'action_item',
+                  message: `${user.email} tagged you on an action item for ${formData.name}: "${action.text}"`,
+                  targetId: savedId,
+                  actionItemId: itemId,
+                  sport,
+                  targetName: formData.name,
+                  fromUser: user.email,
+                  timestamp: Date.now()
+                }).catch(() => {})
+                user.getIdToken().then(token =>
+                  fetch('/api/send-notification', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+                    body: JSON.stringify({ toEmail: email, fromUser: user.email, actionText: action.text, targetName: formData.name, dueDate: action.dueDate || null, sport })
+                  })
+                ).catch(() => {})
+              }
+            }
+          }
+        }
       }
 
       // Reset form
       setFormData(initialFormState)
       setLogoPreview(null)
       setLogoData(null)
+      setPendingActions([])
       onClose()
     } catch (err) {
       setError(err.message || 'An error occurred')
@@ -203,7 +243,8 @@ function AddTargetForm({ isOpen, onClose, onAdd, onEdit, sport, editTarget }) {
     { id: 'contact', label: 'Contact' },
     { id: 'specs', label: 'Specs' },
     { id: 'pipeline', label: 'Pipeline' },
-    { id: 'intel', label: 'Intel' }
+    { id: 'intel', label: 'Intel' },
+    { id: 'actions', label: 'Actions' }
   ]
 
   const formContent = (
@@ -587,16 +628,44 @@ function AddTargetForm({ isOpen, onClose, onAdd, onEdit, sport, editTarget }) {
             </div>
           )}
 
+          {activeSection === 'actions' && (
+            <ActionsTab
+              targetId={editTarget?.id || null}
+              sport={sport}
+              targetName={formData.name || editTarget?.name}
+              user={user}
+              allowedUsers={allowedUsers}
+              isUserAllowed={isUserAllowed}
+              pendingItems={pendingActions}
+              onPendingChange={handlePendingChange}
+            />
+          )}
+
           {error && <p className="error-message">{error}</p>}
 
-          <div className="form-actions">
-            <button type="button" className="cancel-btn" onClick={onClose}>
-              Cancel
-            </button>
-            <button type="submit" className="submit-btn" disabled={isLoading}>
-              {isLoading ? 'Saving...' : (isEditMode ? 'Save Changes' : 'Add Target')}
-            </button>
-          </div>
+          {activeSection !== 'actions' && (
+            <div className="form-actions">
+              <button type="button" className="cancel-btn" onClick={onClose}>
+                Cancel
+              </button>
+              <button type="submit" className="submit-btn" disabled={isLoading}>
+                {isLoading ? 'Saving...' : (isEditMode ? 'Save Changes' : 'Add Target')}
+              </button>
+            </div>
+          )}
+
+          {activeSection === 'actions' && (
+            <div className="form-actions">
+              <button type="button" className="cancel-btn" onClick={onClose}>
+                {pendingActions.length > 0 ? `Cancel (${pendingActions.length} unsaved)` : 'Cancel'}
+              </button>
+              {!isEditMode && (
+                <button type="submit" className="submit-btn" disabled={isLoading}>
+                  {isLoading ? 'Saving...' : `Save Target${pendingActions.length > 0 ? ` + ${pendingActions.length} Action${pendingActions.length > 1 ? 's' : ''}` : ''}`}
+                </button>
+              )}
+            </div>
+          )}
         </form>
     </div>
   )
