@@ -783,4 +783,71 @@ export const setBackupPin = async (newPin) => {
   await set(pinRef, newPin)
 }
 
+// Target Action Items
+export const addTargetActionItem = async (sport, targetId, itemData) => {
+  const itemsRef = ref(database, `targetActionItems/${sport}/${targetId}`)
+  const newRef = push(itemsRef)
+  await set(newRef, { ...itemData, id: newRef.key })
+  return newRef.key
+}
+
+export const subscribeToTargetActionItems = (sport, targetId, callback, onError) => {
+  const itemsRef = ref(database, `targetActionItems/${sport}/${targetId}`)
+  return onValue(itemsRef, (snapshot) => {
+    const data = snapshot.val()
+    const items = data ? Object.values(data).sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0)) : []
+    callback(items)
+  }, (error) => {
+    logger.error('Firebase target action items error:', error)
+    callback([])
+    if (onError) onError(error)
+  })
+}
+
+export const deleteTargetActionItem = async (sport, targetId, itemId) => {
+  const itemRef = ref(database, `targetActionItems/${sport}/${targetId}/${itemId}`)
+  await remove(itemRef)
+}
+
+export const updateTargetActionItemStatus = async (sport, targetId, itemId, done) => {
+  const itemRef = ref(database, `targetActionItems/${sport}/${targetId}/${itemId}`)
+  await update(itemRef, { done, completedAt: done ? Date.now() : null })
+}
+
+// User Notifications (in-app inbox)
+export const addUserNotification = async (email, notifData) => {
+  const key = sanitizeEmailForKey(email)
+  const notifRef = ref(database, `userNotifications/${key}`)
+  const newRef = push(notifRef)
+  await set(newRef, { ...notifData, id: newRef.key, read: false })
+  return newRef.key
+}
+
+export const subscribeToUserNotifications = (email, callback) => {
+  const key = sanitizeEmailForKey(email)
+  const notifRef = ref(database, `userNotifications/${key}`)
+  return onValue(notifRef, (snapshot) => {
+    const data = snapshot.val()
+    const notifs = data ? Object.values(data).sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0)) : []
+    callback(notifs)
+  }, (error) => {
+    logger.error('Firebase user notifications error:', error)
+    callback([])
+  })
+}
+
+export const markNotificationRead = async (email, notifId) => {
+  const key = sanitizeEmailForKey(email)
+  const notifRef = ref(database, `userNotifications/${key}/${notifId}`)
+  await update(notifRef, { read: true })
+}
+
+export const markAllNotificationsRead = async (email, notifIds) => {
+  const key = sanitizeEmailForKey(email)
+  const updates = {}
+  notifIds.forEach(id => { updates[`userNotifications/${key}/${id}/read`] = true })
+  const dbRef = ref(database)
+  await update(dbRef, updates)
+}
+
 export { database, auth, sanitizeEmailForKey }

@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import React from 'react'
-import { MapContainer, Marker, Popup, Tooltip, Polyline, useMap } from 'react-leaflet'
+import { MapContainer, Marker, Popup, Tooltip, useMap } from 'react-leaflet'
 import L from 'leaflet'
 import {
   subscribeToPrograms,
@@ -38,6 +38,7 @@ import {
   deleteTargetNote,
   addTargetRankingMetric,
   addRankingMetric,
+  subscribeToUserNotifications,
   subscribeToAllContractDetails,
   subscribeToCompetitorEvents,
   addCompetitorEvent,
@@ -52,9 +53,11 @@ import SplashScreen from './components/SplashScreen'
 import DetailPanel from './components/DetailPanel'
 import TargetDetailPanel from './components/TargetDetailPanel'
 import BackupPanel from './components/BackupPanel'
+import InboxDrawer from './components/InboxDrawer'
 import ToastContainer from './components/ToastContainer'
 import { useToast } from './hooks/useToast'
 import { initAutoBackup, isBackupNeeded } from './utils/autoBackup'
+import { exportTargetsCSV, exportRenewalsCSV } from './utils/acquisitionsExport'
 import { REGIONS, REGION_LIST, LEVEL_COLORS, TABS, PIPELINE_STATUSES, PRIORITIES } from './constants'
 import logger from './utils/logger'
 import 'leaflet/dist/leaflet.css'
@@ -137,7 +140,7 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
   if (!isOpen) return null
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
+    <div className="modal-overlay" onClick={(e) => { if (e.target === e.currentTarget) onClose() }}>
       <div className="auth-modal" onClick={e => e.stopPropagation()}>
         <button className="modal-close" onClick={onClose}>&times;</button>
         <h2>Sign In</h2>
@@ -2398,90 +2401,209 @@ function CompetitorEventsModal({ isOpen, onClose, events, onAdd, onUpdate, onDel
   )
 }
 
-// Deterministic label direction for map markers to minimise overlap
 function SchoolLabelLayer({ programs }) {
   const map = useMap()
-  const [labels, setLabels] = useState([])
-
-  const compute = useCallback(() => {
-    if (!map || !programs || programs.length === 0) { setLabels([]); return }
-    const OFFSET_X = 60
-    const LABEL_H = 16
-    const LABEL_W = 120
-    const PAD = 3
-
-    // Sort north to south (descending lat)
-    const sorted = [...programs].filter(p => p.coordinates?.length === 2)
-      .sort((a, b) => b.coordinates[0] - a.coordinates[0])
-
-    const placed = []
-
-    const result = sorted.map(program => {
-      const ll = L.latLng(program.coordinates[0], program.coordinates[1])
-      const pt = map.latLngToContainerPoint(ll)
-
-      const pushLeft = program.coordinates[1] > -78
-      const dx = pushLeft ? -(OFFSET_X + LABEL_W) : OFFSET_X
-      let labelX = pt.x + dx
-      let labelY = pt.y - LABEL_H / 2
-
-      // Greedy anti-overlap: shift down until clear
-      let iterations = 0
-      let overlap = true
-      while (overlap && iterations < 60) {
-        overlap = false
-        for (const p of placed) {
-          const xOk = labelX + LABEL_W + PAD < p.x || labelX > p.x + LABEL_W + PAD
-          const yOk = labelY + LABEL_H + PAD < p.y || labelY > p.y + LABEL_H + PAD
-          if (!xOk && !yOk) { overlap = true; break }
-        }
-        if (overlap) { labelY += LABEL_H + PAD; iterations++ }
-      }
-
-      placed.push({ x: labelX, y: labelY })
-
-      const markerLL = map.containerPointToLatLng(L.point(labelX, labelY + LABEL_H / 2))
-      const lineStart = ll
-      const lineEnd = map.containerPointToLatLng(
-        L.point(pushLeft ? labelX + LABEL_W : labelX, labelY + LABEL_H / 2)
-      )
-
-      return { id: program.id || program.name, program, markerLL, lineStart, lineEnd, labelX, labelY, pushLeft }
-    })
-
-    setLabels(result)
-  }, [map, programs])
 
   useEffect(() => {
-    compute()
-    map.on('zoomend moveend resize', compute)
-    return () => map.off('zoomend moveend resize', compute)
-  }, [map, compute])
+    if (!map) return
 
-  return (
-    <>
-      {labels.map(({ id, program, markerLL, lineStart, lineEnd, pushLeft }) => {
-        const icon = L.divIcon({
-          className: '',
-          html: `<span class="school-label-text${pushLeft ? ' school-label-left' : ''}">${program.name || ''}</span>`,
-          iconAnchor: [pushLeft ? 120 : 0, 8]
+    const NS = 'http://www.w3.org/2000/svg'
+    // Mount SVG on the PARENT of the Leaflet container so it sits above
+    // Leaflet's own overflow:hidden clip boundary
+    const mapEl = map.getContainer()
+    const parent = mapEl.parentElement
+    if (!parent) return
+
+    const svg = document.createElementNS(NS, 'svg')
+    svg.style.cssText = 'position:absolute;top:0;left:0;pointer-events:none;z-index:650;overflow:visible;'
+    parent.appendChild(svg)
+
+    const LABEL_H = 18
+    const LABEL_PAD_X = 6
+    const LABEL_PAD_Y = 3
+    const ROW_H = LABEL_H + 3
+    const LOGO_R = 22
+    const OFFSET = LOGO_R + 6
+    const MARGIN = 6   // min px from viewport edge
+
+    const countOverlaps = (lx, ly, lw, placed) => {
+      for (const p of placed) {
+        const xOk = lx + lw + 1 <= p.lx || lx >= p.lx + p.lw + 1
+        const yOk = ly + LABEL_H + 1 <= p.ly || ly >= p.ly + LABEL_H + 1
+        if (!xOk && !yOk) return true
+      }
+      return false
+    }
+
+    const findSlot = (lx, startLy, lw, placed, sizeY) => {
+      for (let i = 0; i <= 80; i++) {
+        for (const dy of (i === 0 ? [0] : [-i * ROW_H, i * ROW_H])) {
+          const ly = startLy + dy
+          if (ly < -LABEL_H || ly > sizeY - MARGIN) continue
+          if (!countOverlaps(lx, ly, lw, placed)) return ly
+        }
+      }
+      return null
+    }
+
+    const draw = () => {
+      while (svg.firstChild) svg.removeChild(svg.firstChild)
+      if (!programs || programs.length === 0) return
+
+      // Offset: mapEl may be inset within its parent
+      const mapRect = mapEl.getBoundingClientRect()
+      const parentRect = parent.getBoundingClientRect()
+      const ox = mapRect.left - parentRect.left
+      const oy = mapRect.top - parentRect.top
+
+      const size = map.getSize()
+      svg.setAttribute('width', parentRect.width)
+      svg.setAttribute('height', parentRect.height)
+
+      // Add drop-shadow filter definition
+      const defs = document.createElementNS(NS, 'defs')
+      const filter = document.createElementNS(NS, 'filter')
+      filter.setAttribute('id', 'lbl-shadow')
+      filter.setAttribute('x', '-20%'); filter.setAttribute('y', '-40%')
+      filter.setAttribute('width', '140%'); filter.setAttribute('height', '180%')
+      const feDropShadow = document.createElementNS(NS, 'feDropShadow')
+      feDropShadow.setAttribute('dx', '0'); feDropShadow.setAttribute('dy', '1')
+      feDropShadow.setAttribute('stdDeviation', '1.5')
+      feDropShadow.setAttribute('flood-color', 'rgba(0,0,0,0.35)')
+      filter.appendChild(feDropShadow)
+      defs.appendChild(filter)
+      svg.appendChild(defs)
+
+      const bounds = map.getBounds()
+      const sorted = [...programs]
+        .filter(p => {
+          if (!p.coordinates || p.coordinates.length < 2) return false
+          return bounds.contains(L.latLng(p.coordinates[0], p.coordinates[1]))
         })
-        return (
-          <React.Fragment key={id}>
-            <Polyline
-              positions={[lineStart, lineEnd]}
-              pathOptions={{ color: '#fff', weight: 1, opacity: 0.6, dashArray: '3 4' }}
-              interactive={false}
-            />
-            <Marker position={markerLL} icon={icon} interactive={false} />
-          </React.Fragment>
+        .sort((a, b) => b.coordinates[0] - a.coordinates[0])
+
+      const placed = []
+
+      sorted.forEach(program => {
+        const raw = map.latLngToContainerPoint(
+          L.latLng(program.coordinates[0], program.coordinates[1])
         )
-      })}
-    </>
-  )
+        // Shift into parent coordinate space
+        const pt = { x: raw.x + ox, y: raw.y + oy }
+
+        // Render text off-screen to measure
+        const text = document.createElementNS(NS, 'text')
+        text.setAttribute('font-family', "'adidas FG Compressed','Barlow Condensed','Arial Narrow',sans-serif")
+        text.setAttribute('font-size', '10')
+        text.setAttribute('font-weight', '700')
+        text.setAttribute('font-style', 'italic')
+        text.setAttribute('letter-spacing', '0.5')
+        text.setAttribute('fill', '#111111')
+        text.setAttribute('x', '-9999'); text.setAttribute('y', '-9999')
+        text.textContent = (program.name || '').toUpperCase()
+        svg.appendChild(text)
+
+        let textW
+        try {
+          textW = text.getComputedTextLength()
+          // If measurement returns 0 or suspiciously small (font not loaded),
+          // fall back to character-count estimate
+          if (textW < program.name.length * 4) textW = program.name.length * 7.5
+        } catch(e) { textW = program.name.length * 7.5 }
+        // Add 15% safety buffer so custom font never overflows the box
+        const lw = Math.ceil(textW * 1.15) + LABEL_PAD_X * 2
+
+        const startLy = pt.y - LABEL_H / 2
+
+        // Bounds check against parent viewport width (not just map width)
+        const vw = parentRect.width
+        const vh = parentRect.height
+        const rxStart = pt.x + OFFSET
+        const lxStart = pt.x - OFFSET - lw
+        const rightOk = rxStart + lw <= vw - MARGIN
+        const leftOk  = lxStart >= MARGIN
+
+        const rySlot = rightOk ? findSlot(rxStart, startLy, lw, placed, vh) : null
+        const lySlot = leftOk  ? findSlot(lxStart, startLy, lw, placed, vh) : null
+
+        let chosenX, chosenY, pushLeft
+        if (rySlot !== null && lySlot !== null) {
+          if (Math.abs(rySlot - startLy) <= Math.abs(lySlot - startLy)) {
+            chosenX = rxStart; chosenY = rySlot; pushLeft = false
+          } else {
+            chosenX = lxStart; chosenY = lySlot; pushLeft = true
+          }
+        } else if (rySlot !== null) {
+          chosenX = rxStart; chosenY = rySlot; pushLeft = false
+        } else if (lySlot !== null) {
+          chosenX = lxStart; chosenY = lySlot; pushLeft = true
+        } else {
+          svg.removeChild(text); return
+        }
+
+        placed.push({ lx: chosenX, ly: chosenY, lw })
+
+        // Leader line from logo edge to label
+        const lineEndX = pushLeft ? chosenX + lw : chosenX
+        const lineEndY = chosenY + LABEL_H / 2
+        const dx = lineEndX - pt.x, dy = lineEndY - pt.y
+        const dist = Math.sqrt(dx * dx + dy * dy) || 1
+        const lineStartX = pt.x + (dx / dist) * LOGO_R
+        const lineStartY = pt.y + (dy / dist) * LOGO_R
+
+        const line = document.createElementNS(NS, 'line')
+        line.setAttribute('x1', lineStartX); line.setAttribute('y1', lineStartY)
+        line.setAttribute('x2', lineEndX);   line.setAttribute('y2', lineEndY)
+        line.setAttribute('stroke', 'rgba(30,30,30,0.5)')
+        line.setAttribute('stroke-width', '1')
+        svg.insertBefore(line, text)
+
+        // White label pill with subtle shadow
+        const rect = document.createElementNS(NS, 'rect')
+        rect.setAttribute('x', chosenX); rect.setAttribute('y', chosenY)
+        rect.setAttribute('width', lw); rect.setAttribute('height', LABEL_H)
+        rect.setAttribute('fill', 'rgba(255,255,255,0.94)')
+        rect.setAttribute('filter', 'url(#lbl-shadow)')
+        svg.insertBefore(rect, text)
+
+        // Thin left accent line (neon magenta per brand)
+        const accent = document.createElementNS(NS, 'rect')
+        accent.setAttribute('x', pushLeft ? chosenX + lw - 2 : chosenX)
+        accent.setAttribute('y', chosenY)
+        accent.setAttribute('width', '2')
+        accent.setAttribute('height', LABEL_H)
+        accent.setAttribute('fill', '#E500A4')
+        svg.insertBefore(accent, text)
+
+        // Clip text to label box so it never overflows the white background
+        const clipId = `lc-${Math.round(chosenX)}-${Math.round(chosenY)}`
+        const clipPath = document.createElementNS(NS, 'clipPath')
+        clipPath.setAttribute('id', clipId)
+        const clipRect = document.createElementNS(NS, 'rect')
+        clipRect.setAttribute('x', chosenX + 2); clipRect.setAttribute('y', chosenY)
+        clipRect.setAttribute('width', lw - 4); clipRect.setAttribute('height', LABEL_H)
+        clipPath.appendChild(clipRect)
+        svg.insertBefore(clipPath, text)
+
+        // Reposition text
+        text.setAttribute('x', chosenX + LABEL_PAD_X + (pushLeft ? 0 : 2))
+        text.setAttribute('y', chosenY + LABEL_H - LABEL_PAD_Y)
+        text.setAttribute('clip-path', `url(#${clipId})`)
+      })
+    }
+
+    draw()
+    map.on('move zoom resize', draw)
+    return () => {
+      map.off('move zoom resize', draw)
+      if (svg.parentNode) svg.parentNode.removeChild(svg)
+    }
+  }, [map, programs])
+
+  return null
 }
 
-function SchoolDirectoryPanel({ programs, onClose, onExport, sport }) {
+function SchoolDirectoryPanel({ programs, onClose, onExport, sport, gender }) {
   const [search, setSearch] = useState('')
   const sorted = [...programs]
     .filter(p => !search ||
@@ -2501,6 +2623,9 @@ function SchoolDirectoryPanel({ programs, onClose, onExport, sport }) {
         </button>
         <div className="sdp-subtitle">SCHOOL DIRECTORY</div>
         <div className="sdp-sport-tag">{sport === 'football' ? 'FOOTBALL' : 'BASKETBALL'}</div>
+        {gender && gender !== 'all' && (
+          <div className={`sdp-gender-tag sdp-gender-tag--${gender.toLowerCase()}`}>{gender.toUpperCase()}</div>
+        )}
       </div>
 
       <div className="sdp-search-row">
@@ -2562,6 +2687,8 @@ function App() {
   const [allowedUsers, setAllowedUsers] = useState([])
   const [isAdminPanelOpen, setIsAdminPanelOpen] = useState(false)
   const [isBackupPanelOpen, setIsBackupPanelOpen] = useState(false)
+  const [isInboxOpen, setIsInboxOpen] = useState(false)
+  const [userNotifications, setUserNotifications] = useState([])
   const [backupReminder, setBackupReminder] = useState(null)
   const [selectedProgram, setSelectedProgram] = useState(null)
   const [selectedMtZionGroup, setSelectedMtZionGroup] = useState(null)
@@ -2639,6 +2766,8 @@ function App() {
   const [targetDashboardView, setTargetDashboardView] = useState('dashboard') // 'dashboard' or 'kanban' or 'list' or 'map'
   const [draggedTarget, setDraggedTarget] = useState(null)
   const [dragOverColumn, setDragOverColumn] = useState(null)
+  const [showTargetExportMenu, setShowTargetExportMenu] = useState(false)
+  const [isExportingRenewals, setIsExportingRenewals] = useState(false)
 
   // Contract dashboard and map layer
   const [allContractDetails, setAllContractDetails] = useState({})
@@ -2734,6 +2863,13 @@ function App() {
     const unsubscribe = subscribeToAllowedUsers(setAllowedUsers)
     return () => unsubscribe()
   }, [])
+
+  // Subscribe to user's inbox notifications
+  useEffect(() => {
+    if (!user?.email) { setUserNotifications([]); return }
+    const unsub = subscribeToUserNotifications(user.email, setUserNotifications)
+    return () => unsub()
+  }, [user?.email])
 
   // Check backup status when user logs in
   useEffect(() => {
@@ -3231,12 +3367,13 @@ function App() {
   // Target Program handlers
   const handleAddTargetProgram = async (targetData) => {
     try {
-      await addTargetProgram(targetsSport, {
+      const newId = await addTargetProgram(targetsSport, {
         ...targetData,
         addedBy: user?.email || 'unknown',
         timestamp: Date.now()
       })
       setIsTargetFormOpen(false)
+      return newId
     } catch (err) {
       logger.error('Error adding target program:', err)
       toast.error('Could not add target program. Please try again.')
@@ -3314,6 +3451,23 @@ function App() {
     setIsTargetFormOpen(false)
     setEditingTarget(null)
   }
+
+  const handleExportTargets = useCallback(() => {
+    exportTargetsCSV(targetPrograms, targetsSport)
+    setShowTargetExportMenu(false)
+  }, [targetPrograms, targetsSport])
+
+  const handleExportRenewals = useCallback(async () => {
+    setIsExportingRenewals(true)
+    setShowTargetExportMenu(false)
+    try {
+      await exportRenewalsCSV(targetsSport)
+    } catch (err) {
+      logger.error('Renewals export failed:', err)
+      toast.error('Export failed. Please try again.')
+    }
+    setIsExportingRenewals(false)
+  }, [targetsSport, toast])
 
   // Filtered target programs
   const filteredTargetPrograms = useMemo(() => {
@@ -3509,6 +3663,7 @@ function App() {
       const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
       const today = new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
       const sportLabel = activeTab === 'football' ? 'SELECT FOOTBALL' : 'SELECT BASKETBALL'
+      const genderLabel = filterGender === 'all' ? 'ALL' : filterGender.toUpperCase()
       const sorted = [...filteredPrograms].sort((a, b) => (a.name || '').localeCompare(b.name || ''))
 
       // Black header bar
@@ -3524,7 +3679,7 @@ function App() {
       doc.setFontSize(9)
       doc.setFont('helvetica', 'bold')
       doc.setCharSpace(2)
-      doc.text(sportLabel, 14, 21)
+      doc.text(`${sportLabel} — ${genderLabel}`, 14, 21)
       doc.setCharSpace(0)
 
       // Date + count on right
@@ -3588,7 +3743,7 @@ function App() {
       logger.error('Directory export error:', err)
       toast.error(`Export failed: ${err.message || 'Unknown error'}`)
     }
-  }, [activeTab, filteredPrograms])
+  }, [activeTab, filteredPrograms, filterGender])
 
   // Edit a program
   const handleEditProgram = async (updatedProgram) => {
@@ -3681,6 +3836,15 @@ function App() {
           >
             {darkMode ? '\u2600' : '\u263E'}
           </button>
+
+          {user && (
+            <button className="inbox-bell-btn" onClick={() => setIsInboxOpen(o => !o)} title="Inbox">
+              🔔
+              {userNotifications.filter(n => !n.read).length > 0 && (
+                <span className="inbox-bell-count">{userNotifications.filter(n => !n.read).length}</span>
+              )}
+            </button>
+          )}
 
           {user ? (
             <div className="user-menu">
@@ -4181,6 +4345,46 @@ function App() {
                   ))}
                 </select>
 
+                {showTargetExportMenu && (
+                  <div style={{ position: 'fixed', inset: 0, zIndex: 199 }} onClick={() => setShowTargetExportMenu(false)} />
+                )}
+                {isUserAllowed && (
+                  <div className="td-export-menu-wrapper" style={{ position: 'relative' }}>
+                    <button
+                      className="td-export-btn"
+                      onClick={() => setShowTargetExportMenu(v => !v)}
+                      disabled={isExportingRenewals}
+                      title="Export acquisitions data"
+                    >
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                        <polyline points="7 10 12 15 17 10"/>
+                        <line x1="12" y1="15" x2="12" y2="3"/>
+                      </svg>
+                      <span>{isExportingRenewals ? 'Exporting…' : 'Export'}</span>
+                    </button>
+                    {showTargetExportMenu && (
+                      <div className="td-export-dropdown" onClick={() => setShowTargetExportMenu(false)}>
+                        <button className="td-export-option" onClick={handleExportTargets}>
+                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                            <circle cx="12" cy="12" r="10"/>
+                            <line x1="12" y1="8" x2="12" y2="16"/>
+                            <line x1="8" y1="12" x2="16" y2="12"/>
+                          </svg>
+                          Targets Pipeline CSV
+                        </button>
+                        <button className="td-export-option" onClick={handleExportRenewals}>
+                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                            <polyline points="23 4 23 10 17 10"/>
+                            <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+                          </svg>
+                          Renewals (Expiring Next Year) CSV
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 {isUserAllowed && (
                   <button className="td-add-btn" onClick={() => setIsTargetFormOpen(true)}>
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
@@ -4283,11 +4487,7 @@ function App() {
                               className="td-activity-item"
                               onClick={() => {
                                 const target = targetPrograms.find(t => t.id === activity.id)
-                                if (target && isUserAllowed) {
-                                  openEditTargetForm(target)
-                                } else if (target) {
-                                  setSelectedTargetProgram(target)
-                                }
+                                if (target) setSelectedTargetProgram(target)
                               }}
                               style={{ cursor: 'pointer' }}
                             >
@@ -4675,6 +4875,7 @@ function App() {
               onEdit={(t) => { setSelectedTargetProgram(null); openEditTargetForm(t) }}
               onDelete={(id) => { setSelectedTargetProgram(null); handleDeleteTargetProgram(id) }}
               onStatusChange={handleUpdateTargetStatus}
+              allowedUsers={allowedUsers}
             />
 
               </>
@@ -5069,6 +5270,7 @@ function App() {
               <SchoolDirectoryPanel
                 programs={filteredPrograms}
                 sport={activeTab}
+                gender={filterGender}
                 onClose={() => setShowSchoolDirectory(false)}
                 onExport={handleExportDirectory}
               />
@@ -5368,6 +5570,12 @@ function App() {
         userEmail={user?.email}
       />
 
+      <InboxDrawer
+        isOpen={isInboxOpen}
+        onClose={() => setIsInboxOpen(false)}
+        user={user}
+      />
+
       <AddEventForm
         isOpen={isEventFormOpen}
         onClose={closeEventForm}
@@ -5384,6 +5592,9 @@ function App() {
         onEdit={handleEditTargetProgram}
         sport={targetsSport}
         editTarget={editingTarget}
+        user={user}
+        allowedUsers={allowedUsers}
+        isUserAllowed={isUserAllowed}
       />
 
       {showExportMenu && (

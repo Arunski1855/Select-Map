@@ -1301,6 +1301,7 @@ textarea {
   width: 100%;
   height: calc(100vh - 280px);
   z-index: 1;
+  position: relative;
 }
 
 /* Cluster Markers */
@@ -4024,14 +4025,15 @@ textarea {
 .footer {
   background: #000;
   color: white;
-  padding: 1rem 1.5rem;
+  padding: 0.35rem 1rem;
   text-align: center;
-  font-size: 0.8rem;
+  font-size: 0.7rem;
   z-index: 1000;
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   align-items: center;
-  gap: 0.75rem;
+  justify-content: center;
+  gap: 1rem;
 }
 
 .footer-logo-wrapper {
@@ -4060,7 +4062,7 @@ textarea {
   background-color: #000000;
   background-size: cover;
   background-position: center;
-  padding: 12px 32px;
+  padding: 4px 16px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -4070,7 +4072,7 @@ textarea {
   font-family: var(--font-heading-compressed);
   font-weight: 700;
   font-style: italic;
-  font-size: 1.5rem;
+  font-size: 0.85rem;
   letter-spacing: var(--letter-spacing-brand);
   text-transform: uppercase;
   color: #FFFFFF;
@@ -4079,11 +4081,11 @@ textarea {
 
 @media (max-width: 480px) {
   .stier-banner {
-    padding: 8px 16px;
+    padding: 3px 10px;
   }
 
   .stier-text {
-    font-size: 1rem;
+    font-size: 0.75rem;
   }
 }
 
@@ -8006,6 +8008,72 @@ textarea {
 
 .td-add-btn:hover {
   background: var(--adi-magenta-light);
+}
+
+/* Export button + dropdown */
+.td-export-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  background: transparent;
+  color: var(--adi-white);
+  font-family: var(--font-heading-compressed);
+  font-size: 0.9rem;
+  font-weight: 700;
+  font-style: italic;
+  text-transform: uppercase;
+  letter-spacing: var(--letter-spacing-brand);
+  cursor: pointer;
+  transition: background var(--transition-fast), border-color var(--transition-fast);
+}
+
+.td-export-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: var(--adi-white);
+}
+
+.td-export-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.td-export-dropdown {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 200;
+  background: var(--adi-black);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  min-width: 250px;
+}
+
+.td-export-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 11px 16px;
+  background: none;
+  border: none;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+  color: var(--adi-white);
+  font-family: var(--font-heading-compressed);
+  font-size: 0.9rem;
+  text-transform: uppercase;
+  letter-spacing: var(--letter-spacing-brand);
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--transition-fast);
+}
+
+.td-export-option:last-child {
+  border-bottom: none;
+}
+
+.td-export-option:hover {
+  background: rgba(255, 255, 255, 0.12);
 }
 
 /* KPI Bar */
@@ -13013,6 +13081,22 @@ textarea {
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
+
+.sdp-gender-tag {
+  display: inline-block;
+  margin-top: 3px;
+  margin-left: 4px;
+  padding: 1px 6px;
+  font-family: 'adidas FG Compressed', 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  font-size: 9px;
+  font-weight: 700;
+  font-style: italic;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #fff;
+}
+.sdp-gender-tag--boys { background: #005eb8; }
+.sdp-gender-tag--girls { background: #E500A4; }
 
 .sdp-search-row {
   display: flex;
