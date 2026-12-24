@@ -3134,12 +3134,13 @@ function App() {
   // Target Program handlers
   const handleAddTargetProgram = async (targetData) => {
     try {
-      await addTargetProgram(targetsSport, {
+      const newId = await addTargetProgram(targetsSport, {
         ...targetData,
         addedBy: user?.email || 'unknown',
         timestamp: Date.now()
       })
       setIsTargetFormOpen(false)
+      return newId
     } catch (err) {
       logger.error('Error adding target program:', err)
       toast.error('Could not add target program. Please try again.')
@@ -4195,11 +4196,7 @@ function App() {
                               className="td-activity-item"
                               onClick={() => {
                                 const target = targetPrograms.find(t => t.id === activity.id)
-                                if (target && isUserAllowed) {
-                                  openEditTargetForm(target)
-                                } else if (target) {
-                                  setSelectedTargetProgram(target)
-                                }
+                                if (target) setSelectedTargetProgram(target)
                               }}
                               style={{ cursor: 'pointer' }}
                             >
@@ -5302,6 +5299,9 @@ function App() {
         onEdit={handleEditTargetProgram}
         sport={targetsSport}
         editTarget={editingTarget}
+        user={user}
+        allowedUsers={allowedUsers}
+        isUserAllowed={isUserAllowed}
       />
 
       {showExportMenu && (

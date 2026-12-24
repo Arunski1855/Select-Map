@@ -5,13 +5,9 @@ import {
   deleteTargetNote,
   addTargetRankingMetric,
   subscribeToTargetRankingMetrics,
-  deleteTargetRankingMetric,
-  addTargetActionItem,
-  subscribeToTargetActionItems,
-  deleteTargetActionItem,
-  updateTargetActionItemStatus,
-  addUserNotification
+  deleteTargetRankingMetric
 } from '../firebase'
+import ActionsTab from './ActionsTab'
 import './TargetDetailPanel.css'
 import { REGIONS, PIPELINE_STATUSES, PRIORITIES } from '../constants'
 
@@ -30,14 +26,6 @@ function TargetDetailPanel({ target, sport, isOpen, onClose, isUserAllowed, user
   const [rankingMetrics, setRankingMetrics] = useState([])
   const [newRanking, setNewRanking] = useState('')
   const [rankingLoading, setRankingLoading] = useState(false)
-  const [actionItems, setActionItems] = useState([])
-  const [newActionText, setNewActionText] = useState('')
-  const [newActionDue, setNewActionDue] = useState('')
-  const [taggedUsers, setTaggedUsers] = useState([])
-  const [tagInput, setTagInput] = useState('')
-  const [tagDropdownOpen, setTagDropdownOpen] = useState(false)
-  const [actionLoading, setActionLoading] = useState(false)
-  const [showActionForm, setShowActionForm] = useState(false)
   const [sheetHeight, setSheetHeight] = useState(null)
   const [isDragging, setIsDragging] = useState(false)
   const dragStartY = useRef(0)
@@ -57,24 +45,12 @@ function TargetDetailPanel({ target, sport, isOpen, onClose, isUserAllowed, user
   }, [target?.id, sport])
 
   useEffect(() => {
-    if (!target?.id || !sport) return
-    const unsub = subscribeToTargetActionItems(sport, target.id, setActionItems)
-    return () => unsub()
-  }, [target?.id, sport])
-
-  useEffect(() => {
     setActiveTab('info')
     setSheetHeight(null)
     setNotes([])
     setNewNote('')
     setRankingMetrics([])
     setNewRanking('')
-    setActionItems([])
-    setNewActionText('')
-    setNewActionDue('')
-    setTaggedUsers([])
-    setTagInput('')
-    setShowActionForm(false)
   }, [target?.id])
 
   useEffect(() => {
@@ -154,95 +130,6 @@ function TargetDetailPanel({ target, sport, isOpen, onClose, isUserAllowed, user
     [rankingMetrics]
   )
   const latestRanking = rankingHistory.length > 0 ? rankingHistory[0].ranking : target?.ranking
-
-  const tagSuggestions = useMemo(() => {
-    if (!tagInput.trim()) return []
-    const q = tagInput.toLowerCase()
-    return (allowedUsers || []).filter(email =>
-      email.toLowerCase().includes(q) && email !== user?.email && !taggedUsers.includes(email)
-    ).slice(0, 5)
-  }, [tagInput, allowedUsers, user?.email, taggedUsers])
-
-  const handleAddActionItem = async () => {
-    if (!newActionText.trim() || !target?.id || !user) return
-    setActionLoading(true)
-    try {
-      const itemId = await addTargetActionItem(sport, target.id, {
-        text: newActionText.trim(),
-        author: user.email,
-        taggedUsers,
-        dueDate: newActionDue || null,
-        done: false,
-        timestamp: Date.now(),
-        targetName: target.name
-      })
-      // Send in-app + email notifications to tagged users
-      for (const email of taggedUsers) {
-        await addUserNotification(email, {
-          type: 'action_item',
-          message: `${user.email} tagged you on an action item for ${target.name}: "${newActionText.trim()}"`,
-          targetId: target.id,
-          actionItemId: itemId,
-          sport,
-          targetName: target.name,
-          fromUser: user.email,
-          timestamp: Date.now()
-        })
-        // Fire email non-blocking — failure does not prevent action item save
-        user.getIdToken().then(token =>
-          fetch('/api/send-notification', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'Authorization': `Bearer ${token}`
-            },
-            body: JSON.stringify({
-              toEmail: email,
-              fromUser: user.email,
-              actionText: newActionText.trim(),
-              targetName: target.name,
-              dueDate: newActionDue || null,
-              sport
-            })
-          })
-        ).catch(() => {/* email optional — ignore silently */})
-      }
-      setNewActionText('')
-      setNewActionDue('')
-      setTaggedUsers([])
-      setTagInput('')
-      setShowActionForm(false)
-    } catch (err) { console.error(err) }
-    setActionLoading(false)
-  }
-
-  const handleToggleActionDone = async (item) => {
-    if (!target?.id) return
-    try { await updateTargetActionItemStatus(sport, target.id, item.id, !item.done) }
-    catch (err) { console.error(err) }
-  }
-
-  const handleDeleteActionItem = async (itemId) => {
-    if (!target?.id || !window.confirm('Delete this action item?')) return
-    try { await deleteTargetActionItem(sport, target.id, itemId) }
-    catch (err) { console.error(err) }
-  }
-
-  const handleTagKeyDown = (e) => {
-    if (e.key === 'Enter' && tagInput.trim()) {
-      e.preventDefault()
-      const match = (allowedUsers || []).find(email =>
-        email.toLowerCase() === tagInput.toLowerCase().trim()
-      )
-      if (match && !taggedUsers.includes(match)) {
-        setTaggedUsers(prev => [...prev, match])
-        setTagInput('')
-        setTagDropdownOpen(false)
-      }
-    } else if (e.key === 'Backspace' && !tagInput && taggedUsers.length > 0) {
-      setTaggedUsers(prev => prev.slice(0, -1))
-    }
-  }
 
   if (!target) return null
 
@@ -466,155 +353,14 @@ function TargetDetailPanel({ target, sport, isOpen, onClose, isUserAllowed, user
 
         {/* ── Actions Tab ── */}
         {activeTab === 'actions' && (
-          <div className="tdp-tab-pane">
-            {isUserAllowed && (
-              <>
-                {!showActionForm ? (
-                  <div className="tdp-actions-bar">
-                    <span className="tdp-actions-bar-label">Action Items</span>
-                    <button className="tdp-action-add-btn" onClick={() => setShowActionForm(true)}>+ New Action</button>
-                  </div>
-                ) : (
-                  <div className="tdp-action-form">
-                    <div className="tdp-action-form-banner">
-                      <div className="tdp-action-form-banner-hed">New Action — {target.name}</div>
-                    </div>
-                    <div className="tdp-action-form-fields">
-                      <div>
-                        <label className="tdp-action-form-label">What needs to happen?</label>
-                        <textarea
-                          className="tdp-action-textarea"
-                          value={newActionText}
-                          onChange={(e) => setNewActionText(e.target.value)}
-                          placeholder="Describe the action item..."
-                          rows={3}
-                        />
-                      </div>
-                      <div>
-                        <label className="tdp-action-form-label">Tag Colleagues</label>
-                        <div className="tdp-tag-field" style={{ position: 'relative' }}>
-                          <div className="tdp-tag-chips">
-                            {taggedUsers.map(email => (
-                              <span key={email} className="tdp-tag-chip">
-                                <span className="tdp-tag-chip-av">{email[0].toUpperCase()}</span>
-                                <span className="tdp-tag-chip-name">{email.split('@')[0]}</span>
-                                <button
-                                  className="tdp-tag-chip-remove"
-                                  onClick={() => setTaggedUsers(prev => prev.filter(e => e !== email))}
-                                >&times;</button>
-                              </span>
-                            ))}
-                            <input
-                              className="tdp-tag-input"
-                              type="text"
-                              value={tagInput}
-                              onChange={(e) => { setTagInput(e.target.value); setTagDropdownOpen(true) }}
-                              onKeyDown={handleTagKeyDown}
-                              onBlur={() => setTimeout(() => setTagDropdownOpen(false), 150)}
-                              placeholder={taggedUsers.length === 0 ? 'Type to search colleagues...' : ''}
-                            />
-                          </div>
-                          {tagDropdownOpen && tagSuggestions.length > 0 && (
-                            <div className="tdp-tag-dropdown">
-                              {tagSuggestions.map(email => (
-                                <button
-                                  key={email}
-                                  className="tdp-tag-dropdown-item"
-                                  onMouseDown={(e) => {
-                                    e.preventDefault()
-                                    setTaggedUsers(prev => [...prev, email])
-                                    setTagInput('')
-                                    setTagDropdownOpen(false)
-                                  }}
-                                >
-                                  {email}
-                                </button>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                      <div>
-                        <label className="tdp-action-form-label">Due Date</label>
-                        <input
-                          type="date"
-                          className="tdp-action-due-input"
-                          value={newActionDue}
-                          onChange={(e) => setNewActionDue(e.target.value)}
-                        />
-                      </div>
-                      <div className="tdp-action-form-footer">
-                        <button className="tdp-action-cancel-btn" onClick={() => { setShowActionForm(false); setNewActionText(''); setNewActionDue(''); setTaggedUsers([]); setTagInput('') }}>Cancel</button>
-                        <button
-                          className="tdp-note-add-btn"
-                          onClick={handleAddActionItem}
-                          disabled={actionLoading || !newActionText.trim()}
-                          style={{ margin: 0, width: 'auto', padding: '7px 16px' }}
-                        >
-                          {actionLoading ? 'Saving...' : 'Save + Notify →'}
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </>
-            )}
-
-            {/* comment-thread action item list */}
-            <div className="tdp-action-thread">
-              {actionItems.length === 0 ? (
-                <p className="tdp-empty">No action items yet.</p>
-              ) : (
-                actionItems.map(item => {
-                  const isDue = item.dueDate && !item.done
-                  const isLate = isDue && new Date(item.dueDate + 'T00:00:00') < new Date()
-                  return (
-                    <div key={item.id} className={`tdp-action-item ${item.done ? 'done' : 'open'}`}>
-                      <div className="tdp-thread-spine">
-                        <div className="tdp-spine-dot" />
-                        <div className="tdp-spine-line" />
-                      </div>
-                      <div className="tdp-action-body">
-                        <div className="tdp-action-item-top">
-                          {isUserAllowed && (
-                            <button
-                              className={`tdp-action-check ${item.done ? 'checked' : ''}`}
-                              onClick={() => handleToggleActionDone(item)}
-                              aria-label={item.done ? 'Mark incomplete' : 'Mark complete'}
-                            >
-                              {item.done ? '✓' : ''}
-                            </button>
-                          )}
-                          <p className="tdp-action-text" onClick={isUserAllowed ? () => handleToggleActionDone(item) : undefined}>{item.text}</p>
-                          {isUserAllowed && (
-                            <button className="tdp-note-delete" onClick={() => handleDeleteActionItem(item.id)}>&times;</button>
-                          )}
-                        </div>
-                        <div className="tdp-action-meta">
-                          {item.taggedUsers && item.taggedUsers.map(email => (
-                            <span key={email} className={`tdp-action-chip ${item.done ? 'done' : ''}`}>
-                              <span className="tdp-action-chip-av">{email[0].toUpperCase()}</span>
-                              <span className="tdp-action-chip-name">{email.split('@')[0]}</span>
-                            </span>
-                          ))}
-                          {item.done && item.completedAt ? (
-                            <span className="tdp-done-tag">Done · {new Date(item.completedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }).toUpperCase()}</span>
-                          ) : item.dueDate ? (
-                            <span className={`tdp-due-tag${isLate ? ' late' : ''}`}>
-                              {new Date(item.dueDate + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }).toUpperCase()}{isLate ? ' · OVERDUE' : ''}
-                            </span>
-                          ) : null}
-                          <span className="tdp-action-ts">
-                            {item.author?.split('@')[0]} · {item.timestamp && new Date(item.timestamp).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  )
-                })
-              )}
-            </div>
-          </div>
+          <ActionsTab
+            targetId={target.id}
+            sport={sport}
+            targetName={target.name}
+            user={user}
+            allowedUsers={allowedUsers}
+            isUserAllowed={isUserAllowed}
+          />
         )}
 
         {/* ── Activity Tab ── */}
