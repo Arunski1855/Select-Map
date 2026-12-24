@@ -459,8 +459,116 @@ function HoverPreviewCard({ program, position, regionColor }) {
 
 // DetailPanel is now imported from ./components/DetailPanel
 
+// ── Briefing Review Panel ────────────────────────────────────────────────────
+function BriefingReviewPanel({ user }) {
+  const [pendingDates, setPendingDates] = useState({})
+  const [loading, setLoading] = useState(false)
+  const [msg, setMsg] = useState('')
+
+  const authHeader = async () => {
+    const token = await user.getIdToken()
+    return { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }
+  }
+
+  const load = async () => {
+    setLoading(true)
+    setMsg('')
+    try {
+      const headers = await authHeader()
+      const res = await fetch('/api/admin-data?action=pending&sport=basketball', { headers })
+      const data = await res.json()
+      setPendingDates(data.dates || {})
+    } catch {
+      setMsg('Failed to load pending updates.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => { if (user) load() }, [user])
+
+  const act = async (action, sport, briefingDate, updateIndex, update) => {
+    const headers = await authHeader()
+    const res = await fetch('/api/admin-data', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ action, sport, briefingDate, updateIndex, update }),
+    })
+    if (res.ok) load()
+    else setMsg('Action failed.')
+  }
+
+  const totalPending = Object.values(pendingDates).reduce((sum, d) => sum + (d.items?.length || 0), 0)
+
+  return (
+    <div className="briefing-review">
+      <div className="briefing-review-header">
+        <h3>Pending Briefing Updates {totalPending > 0 && <span className="pending-badge">{totalPending}</span>}</h3>
+        <button className="briefing-refresh-btn" onClick={load} disabled={loading}>↻</button>
+      </div>
+      {msg && <p className="briefing-msg">{msg}</p>}
+      {loading && <p className="briefing-loading">Loading…</p>}
+      {!loading && totalPending === 0 && <p className="briefing-empty">No pending updates — all clear.</p>}
+      {Object.entries(pendingDates).sort(([a],[b]) => b.localeCompare(a)).map(([date, batch]) => (
+        <div key={date} className="pending-batch">
+          <p className="pending-date">{date} · {batch.briefingSubject || 'adiSEL3CT Briefing'}</p>
+          {(batch.items || []).map((item, i) => (
+            <div key={i} className="pending-item">
+              <div className="pending-item-info">
+                <span className="pending-type">{item.type}</span>
+                <span className="pending-program">{item.programId}</span>
+                {item.type === 'ranking' && <span>→ #{item.value}{item.poll ? ` (${item.poll})` : ''}</span>}
+                {item.type === 'result' && <span>→ {item.outcome} vs {item.opponent} {item.score}</span>}
+                {item.reason && <span className="pending-reason">{item.reason}</span>}
+              </div>
+              <div className="pending-actions">
+                <button className="approve-btn" onClick={() => act('approve', 'basketball', date, i, item)}>Approve</button>
+                <button className="reject-btn" onClick={() => act('reject', 'basketball', date, i)}>Reject</button>
+              </div>
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
+  )
+}
+
+// ── Secret Generator ─────────────────────────────────────────────────────────
+function SecretGenerator() {
+  const [secret, setSecret] = useState('')
+  const [copied, setCopied] = useState(false)
+  const generate = () => {
+    const arr = new Uint8Array(32)
+    window.crypto.getRandomValues(arr)
+    setSecret(Array.from(arr).map(b => b.toString(16).padStart(2, '0')).join(''))
+    setCopied(false)
+  }
+  const copy = () => {
+    navigator.clipboard.writeText(secret).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000) })
+  }
+  return (
+    <div className="secret-generator">
+      <h3>Generate BRIEFING_WRITE_SECRET</h3>
+      <p className="secret-instructions">
+        Generate a secret, copy it, then paste it as an environment variable in both
+        Vercel (Project → Settings → Environment Variables) and this Claude project
+        (Project settings → Cloud environment → gear → Environment variables).
+        Name the variable <code>BRIEFING_WRITE_SECRET</code> in both places.
+      </p>
+      <button className="generate-secret-btn" onClick={generate}>Generate new secret</button>
+      {secret && (
+        <div className="secret-output">
+          <code className="secret-value">{secret}</code>
+          <button className="copy-secret-btn" onClick={copy}>{copied ? 'Copied!' : 'Copy'}</button>
+        </div>
+      )}
+    </div>
+  )
+}
+
 // Admin Panel Component for managing allowed users
-function AdminPanel({ isOpen, onClose, allowedUsers }) {
+function AdminPanel({ isOpen, onClose, allowedUsers, user }) {
+  const [adminTab, setAdminTab] = useState('users')
   const [newEmail, setNewEmail] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -499,43 +607,43 @@ function AdminPanel({ isOpen, onClose, allowedUsers }) {
     <div className="modal-overlay" onClick={onClose}>
       <div className="admin-modal" onClick={e => e.stopPropagation()}>
         <button className="modal-close" onClick={onClose}>&times;</button>
-        <h2>Manage Authorized Users</h2>
-        <p className="admin-description">
-          Only users on this list can add, edit, or remove programs.
-        </p>
-
-        <form onSubmit={handleAddUser} className="add-user-form">
-          <input
-            type="email"
-            value={newEmail}
-            onChange={(e) => setNewEmail(e.target.value)}
-            placeholder="Enter email address"
-            required
-          />
-          <button type="submit" disabled={loading}>
-            {loading ? 'Adding...' : 'Add User'}
-          </button>
-        </form>
-
-        {error && <p className="error-message">{error}</p>}
-
-        <div className="allowed-users-list">
-          <h3>Authorized Users ({allowedUsers.length})</h3>
-          {allowedUsers.length === 0 ? (
-            <p className="no-users">No users added yet. Add your email first!</p>
-          ) : (
-            <ul>
-              {allowedUsers.map(email => (
-                <li key={email}>
-                  <span>{email}</span>
-                  <button onClick={() => handleRemoveUser(email)} className="remove-user-btn">
-                    Remove
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
+        <div className="admin-tabs">
+          {['users', 'briefing', 'secret'].map(t => (
+            <button key={t} className={`admin-tab${adminTab === t ? ' active' : ''}`} onClick={() => setAdminTab(t)}>
+              {t === 'users' ? 'Users' : t === 'briefing' ? 'Briefing Updates' : 'Secret'}
+            </button>
+          ))}
         </div>
+
+        {adminTab === 'users' && (
+          <>
+            <p className="admin-description">Only users on this list can add, edit, or remove programs.</p>
+            <form onSubmit={handleAddUser} className="add-user-form">
+              <input type="email" value={newEmail} onChange={(e) => setNewEmail(e.target.value)} placeholder="Enter email address" required />
+              <button type="submit" disabled={loading}>{loading ? 'Adding...' : 'Add User'}</button>
+            </form>
+            {error && <p className="error-message">{error}</p>}
+            <div className="allowed-users-list">
+              <h3>Authorized Users ({allowedUsers.length})</h3>
+              {allowedUsers.length === 0 ? (
+                <p className="no-users">No users added yet. Add your email first!</p>
+              ) : (
+                <ul>
+                  {allowedUsers.map(email => (
+                    <li key={email}>
+                      <span>{email}</span>
+                      <button onClick={() => handleRemoveUser(email)} className="remove-user-btn">Remove</button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </>
+        )}
+
+        {adminTab === 'briefing' && user && <BriefingReviewPanel user={user} />}
+
+        {adminTab === 'secret' && <SecretGenerator />}
       </div>
     </div>
   )
@@ -5426,6 +5534,7 @@ function App() {
         isOpen={isAdminPanelOpen}
         onClose={() => setIsAdminPanelOpen(false)}
         allowedUsers={allowedUsers}
+        user={user}
       />
 
       {/* Backup PIN Modal */}
