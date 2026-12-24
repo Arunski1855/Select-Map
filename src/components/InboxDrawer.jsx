@@ -55,30 +55,35 @@ function InboxDrawer({ isOpen, onClose, user }) {
               <p>All caught up.</p>
             </div>
           ) : (
-            stackItems.map((notif, i) => (
-              <div
-                key={notif.id}
-                className={`notif-card ${notif.id === dismissingId ? 'dismissing' : ''}`}
-                data-depth={i}
-              >
-                <div className="notif-from">
-                  <span className="notif-nameplate">{notif.fromUser?.split('@')[0] || 'Team'}</span>
-                  <span className="notif-verb">tagged you</span>
+            <>
+              {/* Ghost layers so the depth stack always shows, even with 1 card */}
+              {stackItems.length < 3 && <div className="notif-card notif-ghost" data-depth="2" />}
+              {stackItems.length < 2 && <div className="notif-card notif-ghost" data-depth="1" />}
+              {stackItems.map((notif, i) => (
+                <div
+                  key={notif.id}
+                  className={`notif-card ${notif.id === dismissingId ? 'dismissing' : ''}`}
+                  data-depth={i}
+                >
+                  <div className="notif-from">
+                    <span className="notif-nameplate">{notif.fromUser?.split('@')[0] || 'Team'}</span>
+                    <span className="notif-verb">tagged you</span>
+                  </div>
+                  <div className="notif-text">{notif.message}</div>
+                  <div className="notif-foot">
+                    {notif.targetName && (
+                      <span className="notif-school">{notif.targetName}</span>
+                    )}
+                    <span className="notif-time">
+                      {notif.timestamp && new Date(notif.timestamp).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                    </span>
+                    {i === 0 && !notif.read && (
+                      <button className="notif-dismiss" onClick={handleDismissTop}>DISMISS</button>
+                    )}
+                  </div>
                 </div>
-                <div className="notif-text">{notif.message}</div>
-                <div className="notif-foot">
-                  {notif.targetName && (
-                    <span className="notif-school">{notif.targetName}</span>
-                  )}
-                  <span className="notif-time">
-                    {notif.timestamp && new Date(notif.timestamp).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
-                  </span>
-                  {i === 0 && !notif.read && (
-                    <button className="notif-dismiss" onClick={handleDismissTop}>DISMISS</button>
-                  )}
-                </div>
-              </div>
-            ))
+              ))}
+            </>
           )}
         </div>
 
