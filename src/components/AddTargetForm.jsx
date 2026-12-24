@@ -3,7 +3,8 @@ import { createPortal } from 'react-dom'
 import './AddProgramForm.css'
 import './TargetDetailPanel.css'
 import { US_STATES, CA_PROVINCES, REGION_LIST, PIPELINE_STATUSES, PRIORITIES } from '../constants'
-import { addTargetActionItem, addUserNotification, uploadPendingAttachments, updateTargetActionItem } from '../firebase'
+import { addTargetActionItem, addUserNotification, updateTargetActionItem } from '../firebase'
+import { upload } from '@vercel/blob/client'
 import ActionsTab from './ActionsTab'
 
 const COMPETITION_OPTIONS = ['Nike', 'Under Armour', 'Jordan', 'New Balance', 'Puma', 'None/Unknown', 'Other']
@@ -200,9 +201,24 @@ function AddTargetForm({ isOpen, onClose, onAdd, onEdit, sport, editTarget, user
             if (itemId) {
               // Upload any files that were attached in add mode
               if (pendingAttachmentFiles?.length > 0) {
-                const attachments = await uploadPendingAttachments(sport, savedId, itemId, pendingAttachmentFiles)
-                if (attachments.length > 0) {
-                  updateTargetActionItem(sport, savedId, itemId, { attachments }).catch(() => {})
+                const idToken = await user.getIdToken().catch(() => null)
+                if (idToken) {
+                  const attachments = []
+                  for (const file of pendingAttachmentFiles) {
+                    try {
+                      const blob = await upload(file.name, file, {
+                        access: 'private',
+                        handleUploadUrl: '/api/upload-attachment',
+                        clientPayload: idToken,
+                      })
+                      attachments.push({ name: file.name, size: file.size, type: file.type, pathname: blob.pathname })
+                    } catch (err) {
+                      console.error('Attachment upload failed:', file.name, err)
+                    }
+                  }
+                  if (attachments.length > 0) {
+                    updateTargetActionItem(sport, savedId, itemId, { attachments }).catch(() => {})
+                  }
                 }
               }
               const hasAttachment = !!(pendingAttachmentFiles?.length > 0)

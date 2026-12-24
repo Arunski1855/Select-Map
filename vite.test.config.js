@@ -7,7 +7,9 @@ export default defineConfig({
   resolve: {
     alias: [
       // Redirect all ../firebase imports to the stub module
-      { find: /^(.*)\/firebase$/, replacement: resolve(__dirname, 'src/test/firebase.mock.js') }
+      { find: /^(.*)\/firebase$/, replacement: resolve(__dirname, 'src/test/firebase.mock.js') },
+      // Stub Vercel Blob client upload
+      { find: '@vercel/blob/client', replacement: resolve(__dirname, 'src/test/blob.mock.js') }
     ]
   },
   build: {
