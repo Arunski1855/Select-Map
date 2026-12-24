@@ -38,6 +38,7 @@ import {
   deleteTargetNote,
   addTargetRankingMetric,
   addRankingMetric,
+  subscribeToUserNotifications,
   subscribeToAllContractDetails,
   subscribeToCompetitorEvents,
   addCompetitorEvent,
@@ -52,6 +53,7 @@ import SplashScreen from './components/SplashScreen'
 import DetailPanel from './components/DetailPanel'
 import TargetDetailPanel from './components/TargetDetailPanel'
 import BackupPanel from './components/BackupPanel'
+import InboxDrawer from './components/InboxDrawer'
 import ToastContainer from './components/ToastContainer'
 import { useToast } from './hooks/useToast'
 import { initAutoBackup, isBackupNeeded } from './utils/autoBackup'
@@ -2454,6 +2456,8 @@ function App() {
   const [allowedUsers, setAllowedUsers] = useState([])
   const [isAdminPanelOpen, setIsAdminPanelOpen] = useState(false)
   const [isBackupPanelOpen, setIsBackupPanelOpen] = useState(false)
+  const [isInboxOpen, setIsInboxOpen] = useState(false)
+  const [userNotifications, setUserNotifications] = useState([])
   const [backupReminder, setBackupReminder] = useState(null)
   const [selectedProgram, setSelectedProgram] = useState(null)
   const [selectedMtZionGroup, setSelectedMtZionGroup] = useState(null)
@@ -2626,6 +2630,13 @@ function App() {
     const unsubscribe = subscribeToAllowedUsers(setAllowedUsers)
     return () => unsubscribe()
   }, [])
+
+  // Subscribe to user's inbox notifications
+  useEffect(() => {
+    if (!user?.email) { setUserNotifications([]); return }
+    const unsub = subscribeToUserNotifications(user.email, setUserNotifications)
+    return () => unsub()
+  }, [user?.email])
 
   // Check backup status when user logs in
   useEffect(() => {
@@ -3573,6 +3584,15 @@ function App() {
           >
             {darkMode ? '\u2600' : '\u263E'}
           </button>
+
+          {user && (
+            <button className="inbox-bell-btn" onClick={() => setIsInboxOpen(o => !o)} title="Inbox">
+              🔔
+              {userNotifications.filter(n => !n.read).length > 0 && (
+                <span className="inbox-bell-count">{userNotifications.filter(n => !n.read).length}</span>
+              )}
+            </button>
+          )}
 
           {user ? (
             <div className="user-menu">
@@ -4567,6 +4587,7 @@ function App() {
               onEdit={(t) => { setSelectedTargetProgram(null); openEditTargetForm(t) }}
               onDelete={(id) => { setSelectedTargetProgram(null); handleDeleteTargetProgram(id) }}
               onStatusChange={handleUpdateTargetStatus}
+              allowedUsers={allowedUsers}
             />
 
               </>
@@ -5257,6 +5278,12 @@ function App() {
         isOpen={isBackupPanelOpen}
         onClose={() => setIsBackupPanelOpen(false)}
         userEmail={user?.email}
+      />
+
+      <InboxDrawer
+        isOpen={isInboxOpen}
+        onClose={() => setIsInboxOpen(false)}
+        user={user}
       />
 
       <AddEventForm

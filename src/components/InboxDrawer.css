@@ -1,0 +1,244 @@
+/* InboxDrawer */
+.inbox-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1299;
+  background: transparent;
+}
+
+.inbox-drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 320px;
+  background: #111111;
+  border-left: 1px solid #222222;
+  z-index: 1300;
+  transform: translateX(100%);
+  transition: transform 250ms ease-out;
+  display: flex;
+  flex-direction: column;
+  box-shadow: -4px 0 24px rgba(0,0,0,0.4);
+}
+
+.inbox-drawer.open {
+  transform: translateX(0);
+}
+
+/* Header */
+.inbox-header {
+  background: #000000;
+  border-left: 4px solid #E500A4;
+  padding: 14px 14px 12px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.inbox-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.inbox-title {
+  font-family: 'adidas FG Compressed', 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  font-size: 1rem;
+  font-weight: 700;
+  font-style: italic;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: #ffffff;
+  margin: 0;
+}
+
+.inbox-unread-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  background: #E500A4;
+  color: #ffffff;
+  font-family: 'adidas FG Compressed', 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.inbox-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.inbox-mark-all-btn {
+  background: none;
+  border: 1px solid rgba(255,255,255,0.3);
+  color: rgba(255,255,255,0.7);
+  font-family: 'adidas FG Compressed', 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  font-size: 0.65rem;
+  font-weight: 700;
+  font-style: italic;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  padding: 3px 8px;
+  cursor: pointer;
+  transition: all 150ms ease-out;
+}
+
+.inbox-mark-all-btn:hover {
+  background: rgba(255,255,255,0.1);
+  color: #ffffff;
+  border-color: rgba(255,255,255,0.6);
+}
+
+.inbox-close-btn {
+  background: #000000;
+  border: 2px solid #ffffff;
+  color: #ffffff;
+  font-size: 1.1rem;
+  line-height: 1;
+  width: 26px;
+  height: 26px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  padding: 0;
+  transition: background 150ms ease-out, border-color 150ms ease-out;
+}
+
+.inbox-close-btn:hover {
+  background: #E500A4;
+  border-color: #E500A4;
+}
+
+/* List */
+.inbox-list {
+  flex: 1;
+  overflow-y: auto;
+  background: #111111;
+}
+
+.inbox-empty {
+  padding: 32px 16px;
+  text-align: center;
+}
+
+.inbox-empty p {
+  font-size: 0.82rem;
+  color: #666666;
+}
+
+/* Notification items */
+.inbox-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-bottom: 1px solid #1a1a1a;
+  cursor: pointer;
+  transition: background 150ms ease-out;
+}
+
+.inbox-item:hover {
+  background: #1a1a1a;
+}
+
+.inbox-item.unread {
+  background: rgba(229, 0, 164, 0.05);
+}
+
+.inbox-item.unread:hover {
+  background: rgba(229, 0, 164, 0.1);
+}
+
+.inbox-dot {
+  width: 7px;
+  height: 7px;
+  background: #E500A4;
+  flex-shrink: 0;
+  margin-top: 5px;
+}
+
+.inbox-item-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.inbox-item-message {
+  font-size: 0.8rem;
+  color: #e0e0e0;
+  line-height: 1.45;
+  margin: 0 0 4px;
+  word-break: break-word;
+}
+
+.inbox-item.read .inbox-item-message {
+  color: #888888;
+}
+
+.inbox-item-time {
+  font-size: 0.68rem;
+  color: #555555;
+}
+
+/* Bell button in nav */
+.inbox-bell-btn {
+  position: relative;
+  background: none;
+  border: none;
+  color: #ffffff;
+  font-size: 1.1rem;
+  cursor: pointer;
+  padding: 4px 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: color 150ms ease-out;
+}
+
+.inbox-bell-btn:hover {
+  color: #E500A4;
+}
+
+.inbox-bell-count {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 3px;
+  background: #E500A4;
+  color: #ffffff;
+  font-family: 'adidas FG Compressed', 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  font-size: 0.65rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  letter-spacing: 0;
+  pointer-events: none;
+}
+
+@media (max-width: 768px) {
+  .inbox-drawer {
+    width: 100%;
+    top: auto;
+    height: 70vh;
+    border-left: none;
+    border-top: 3px solid #E500A4;
+    transform: translateY(100%);
+    box-shadow: 0 -4px 24px rgba(0,0,0,0.4);
+  }
+
+  .inbox-drawer.open {
+    transform: translateY(0);
+  }
+}

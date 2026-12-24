@@ -723,6 +723,262 @@
   margin: 0;
 }
 
+/* ─── Actions Tab ─────────────────────── */
+.tdp-action-form {
+  margin-bottom: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tdp-action-textarea {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid #cccccc;
+  background: #ffffff;
+  color: #000000;
+  font-size: 0.82rem;
+  font-family: inherit;
+  resize: vertical;
+  border-radius: 0;
+  outline: none;
+  transition: border-color 150ms ease-out;
+  box-sizing: border-box;
+}
+
+.tdp-action-textarea:focus {
+  border-color: #E500A4;
+}
+
+[data-theme="dark"] .tdp-action-textarea {
+  background: #1a1a1a;
+  border-color: #333333;
+  color: #e0e0e0;
+}
+
+/* Tag input field */
+.tdp-tag-field {
+  border: 1px solid #cccccc;
+  background: #ffffff;
+  min-height: 34px;
+  transition: border-color 150ms ease-out;
+}
+
+.tdp-tag-field:focus-within {
+  border-color: #E500A4;
+}
+
+[data-theme="dark"] .tdp-tag-field {
+  background: #1a1a1a;
+  border-color: #333333;
+}
+
+.tdp-tag-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px 8px;
+  align-items: center;
+  min-height: 34px;
+}
+
+.tdp-tag-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  background: #000000;
+  color: #ffffff;
+  font-family: 'adidas FG Compressed', 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  font-size: 0.7rem;
+  font-weight: 700;
+  font-style: italic;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  border-radius: 0;
+}
+
+[data-theme="dark"] .tdp-tag-chip {
+  background: #ffffff;
+  color: #000000;
+}
+
+.tdp-tag-chip-remove {
+  background: none;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  padding: 0;
+  line-height: 1;
+  font-size: 0.75rem;
+  opacity: 0.7;
+  display: flex;
+  align-items: center;
+}
+
+.tdp-tag-chip-remove:hover {
+  opacity: 1;
+  color: #E500A4;
+}
+
+.tdp-tag-input {
+  border: none;
+  outline: none;
+  background: transparent;
+  font-size: 0.8rem;
+  color: #000000;
+  flex: 1;
+  min-width: 100px;
+}
+
+[data-theme="dark"] .tdp-tag-input {
+  color: #e0e0e0;
+}
+
+.tdp-tag-dropdown {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  background: #ffffff;
+  border: 1px solid #cccccc;
+  border-top: none;
+  z-index: 10;
+  max-height: 160px;
+  overflow-y: auto;
+}
+
+[data-theme="dark"] .tdp-tag-dropdown {
+  background: #1a1a1a;
+  border-color: #333333;
+}
+
+.tdp-tag-dropdown-item {
+  display: block;
+  width: 100%;
+  padding: 7px 10px;
+  background: none;
+  border: none;
+  font-size: 0.8rem;
+  color: #000000;
+  text-align: left;
+  cursor: pointer;
+  transition: background 100ms ease-out;
+}
+
+.tdp-tag-dropdown-item:hover {
+  background: #f0f0f0;
+  color: #E500A4;
+}
+
+[data-theme="dark"] .tdp-tag-dropdown-item {
+  color: #e0e0e0;
+}
+
+[data-theme="dark"] .tdp-tag-dropdown-item:hover {
+  background: #2a2a2a;
+  color: #E500A4;
+}
+
+/* Action item list */
+.tdp-action-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tdp-action-item {
+  padding: 10px 12px;
+  background: #f9f9f9;
+  border-left: 3px solid #E500A4;
+  transition: opacity 200ms ease-out;
+}
+
+.tdp-action-item.done {
+  border-left-color: #888888;
+  opacity: 0.65;
+}
+
+[data-theme="dark"] .tdp-action-item {
+  background: #0a0a0a;
+}
+
+.tdp-action-item-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.tdp-action-check {
+  width: 18px;
+  height: 18px;
+  border: 2px solid #cccccc;
+  background: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 2px;
+  font-size: 0.65rem;
+  color: #ffffff;
+  transition: background 150ms ease-out, border-color 150ms ease-out;
+  padding: 0;
+  border-radius: 0;
+}
+
+.tdp-action-check.checked {
+  background: #E500A4;
+  border-color: #E500A4;
+}
+
+.tdp-action-check:hover:not(.checked) {
+  border-color: #E500A4;
+}
+
+.tdp-action-text {
+  flex: 1;
+  font-size: 0.82rem;
+  color: #333333;
+  line-height: 1.5;
+  margin: 0;
+}
+
+.tdp-action-item.done .tdp-action-text {
+  text-decoration: line-through;
+}
+
+[data-theme="dark"] .tdp-action-text {
+  color: #cccccc;
+}
+
+.tdp-action-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 4px;
+}
+
+.tdp-action-tag {
+  display: inline-block;
+  padding: 1px 6px;
+  background: #E500A4;
+  color: #ffffff;
+  font-family: 'adidas FG Compressed', 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  font-size: 0.65rem;
+  font-weight: 700;
+  font-style: italic;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.tdp-action-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 /* ─── Mobile bottom sheet ─────────────── */
 @media (max-width: 768px) {
   .target-detail-panel {
