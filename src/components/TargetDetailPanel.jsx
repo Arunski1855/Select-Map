@@ -168,6 +168,11 @@ function TargetDetailPanel({ target, sport, isOpen, onClose, isUserAllowed, user
             )}
           </div>
 
+          {/* Edit shortcut — always visible from any tab */}
+          {isUserAllowed && onEdit && (
+            <button className="tdp-header-edit-btn" onClick={() => onEdit(target)} aria-label="Edit target">✎</button>
+          )}
+
           {/* Close button */}
           <button className="tdp-close" onClick={onClose} aria-label="Close">&times;</button>
         </div>

@@ -32,6 +32,29 @@
   transform: translateX(0);
 }
 
+/* One-click edit from any tab */
+.tdp-header-edit-btn {
+  flex-shrink: 0;
+  background: none;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  color: #555;
+  font-size: 0.85rem;
+  cursor: pointer;
+  padding: 4px 8px;
+  line-height: 1;
+  margin-right: 4px;
+  transition: border-color 0.15s, color 0.15s;
+}
+.tdp-header-edit-btn:hover {
+  border-color: #E500A4;
+  color: #E500A4;
+}
+[data-theme="dark"] .tdp-header-edit-btn {
+  border-color: #444;
+  color: #aaa;
+}
+
 [data-theme="dark"] .target-detail-panel {
   background: #111111;
   border-left-color: #222222;
