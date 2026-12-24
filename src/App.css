@@ -2481,6 +2481,101 @@ textarea {
   padding: 1rem;
 }
 
+/* Basketball tier migration */
+.admin-migration-section {
+  margin-top: 1.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--border-color);
+}
+
+.admin-migration-section h3 {
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-primary);
+  margin: 0 0 0.4rem;
+}
+
+.migration-preview-btn,
+.migration-confirm-btn {
+  background: #000;
+  color: #fff;
+  border: 1px solid #fff;
+  padding: 0.5rem 1.1rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s;
+}
+
+.migration-preview-btn:hover { background: #fff; color: #000; }
+
+.migration-confirm-btn { border-color: #E500A4; color: #E500A4; }
+.migration-confirm-btn:hover:not(:disabled) { background: #E500A4; color: #000; }
+.migration-confirm-btn:disabled { opacity: 0.5; cursor: default; }
+
+.migration-cancel-btn {
+  background: none;
+  border: 1px solid #555;
+  color: #aaa;
+  padding: 0.5rem 1rem;
+  font-size: 0.78rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: border-color 0.2s, color 0.2s;
+}
+.migration-cancel-btn:hover { border-color: #aaa; color: #fff; }
+
+.migration-preview { margin-top: 0.75rem; }
+.migration-count { font-size: 0.82rem; color: var(--text-secondary); margin: 0 0 0.6rem; }
+.migration-archived-note { color: var(--text-muted); font-size: 0.78rem; }
+
+.migration-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8rem;
+  margin-bottom: 0.75rem;
+  border: 1px solid var(--border-color);
+}
+.migration-table th {
+  text-align: left;
+  padding: 0.4rem 0.6rem;
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border-color);
+  font-weight: 600;
+}
+.migration-table td { padding: 0.35rem 0.6rem; border-bottom: 1px solid #1a1a1a; }
+.migration-table tr:last-child td { border-bottom: none; }
+.migration-row-unset td { background: rgba(229, 0, 164, 0.04); }
+.migration-name { color: var(--text-primary); }
+.migration-kind { color: var(--text-muted); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; }
+.migration-was { color: #888; }
+.migration-empty { color: #444; }
+
+.migration-tier-select {
+  background: #111;
+  color: #fff;
+  border: 1px solid #333;
+  padding: 0.25rem 0.4rem;
+  font-size: 0.78rem;
+  cursor: pointer;
+  outline: none;
+  width: 100%;
+}
+.migration-tier-select:focus { border-color: #E500A4; }
+
+.migration-actions { display: flex; gap: 0.75rem; align-items: center; margin-top: 0.5rem; }
+.migration-status { font-size: 0.85rem; color: var(--text-muted); font-style: italic; }
+.migration-done p { font-size: 0.9rem; color: #4caf50; margin: 0 0 0.6rem; }
+.migration-error p { font-size: 0.85rem; color: var(--danger-color); margin: 0 0 0.6rem; }
+
 /* Backup PIN Modal */
 .pin-modal {
   background: var(--bg-primary);
