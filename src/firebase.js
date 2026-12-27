@@ -860,6 +860,11 @@ export const updateProgramActionItemStatus = async (sport, programId, itemId, do
   await update(itemRef, { done, completedAt: done ? Date.now() : null })
 }
 
+export const updateTargetActionItem = async (sport, targetId, itemId, updates) => {
+  const itemRef = ref(database, `targetActionItems/${sport}/${targetId}/${itemId}`)
+  await update(itemRef, updates)
+}
+
 // User Notifications (in-app inbox)
 export const addUserNotification = async (email, notifData) => {
   const key = sanitizeEmailForKey(email)
