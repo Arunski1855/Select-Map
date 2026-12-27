@@ -85,7 +85,9 @@ const _programSubs = {}
 export const subscribeToPrograms = (tab, callback) => {
   if (!_programSubs[tab]) _programSubs[tab] = []
   _programSubs[tab].push(callback)
-  setTimeout(() => callback(_programs[tab] || []), 0)
+  // Call synchronously to simulate Firebase's cached-data path, which is
+  // the condition that triggered the tab-switch zero-programs bug.
+  callback(_programs[tab] || [])
   return () => {}
 }
 export const addProgram = async (tab, program) => program
