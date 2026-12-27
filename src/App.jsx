@@ -4363,7 +4363,7 @@ function App() {
         </nav>
 
         {/* CENTER: Search + RIGHT: Actions — wrapped so row 2 scrolls on mobile */}
-        <div className="cs-row2">
+        <div className={`cs-row2${(activeTab === 'targets' || activeTab === 'events' || !user) ? ' cs-row2--empty' : ''}`}>
         {/* CENTER: Search */}
         {activeTab !== 'events' && activeTab !== 'targets' && user && (
           <div className={`cs-search${searchFocused ? ' cs-search--focused' : ''}`}>
@@ -5706,7 +5706,7 @@ function App() {
       </main>
 
       {/* Mobile Bottom Navigation Bar */}
-      <nav className={`mobile-bottom-nav${mobileNavExpanded ? ' expanded' : ''}${mobileSearchOpen ? ' search-open' : ''}`}>
+      <nav className={`mobile-bottom-nav${mobileNavExpanded ? ' expanded' : ''}${mobileSearchOpen ? ' search-open' : ''}`} data-tab={activeTab}>
         {/* Search overlay */}
         {mobileSearchOpen && (
           <div className="mobile-search-overlay">
@@ -5764,39 +5764,39 @@ function App() {
                   </svg>
                 </button>
               </div>
-              {/* Theme toggle + Admin row at the top of sheet */}
-              <div className="mobile-nav-sheet-toprow">
-                <button
-                  className={`mobile-nav-sheet-toggle${darkMode ? ' active' : ''}`}
-                  onClick={() => setDarkMode(!darkMode)}
-                >
-                  {darkMode ? (
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                      <circle cx="12" cy="12" r="5"/>
-                      <line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/>
-                      <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
-                      <line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/>
-                    </svg>
-                  ) : (
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                      <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
-                    </svg>
-                  )}
-                  <span>{darkMode ? 'Light Mode' : 'Dark Mode'}</span>
-                </button>
-                {isUserAllowed && (
-                  <button
-                    className="mobile-nav-sheet-toggle"
-                    onClick={() => { setIsAdminPanelOpen(true); setMobileNavExpanded(false) }}
-                  >
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                      <circle cx="12" cy="8" r="4"/><path d="M6 20v-2a6 6 0 0 1 12 0v2"/>
-                    </svg>
-                    <span>Admin</span>
-                  </button>
-                )}
-              </div>
               <div className="mobile-nav-sheet-items">
+                {/* Theme + Admin in-line at top of items */}
+                <div className="mobile-nav-sheet-display-row">
+                  <button
+                    className={`mobile-nav-sheet-display-btn${darkMode ? ' active' : ''}`}
+                    onClick={() => setDarkMode(!darkMode)}
+                  >
+                    {darkMode ? (
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <circle cx="12" cy="12" r="5"/>
+                        <line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/>
+                        <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/>
+                      </svg>
+                    ) : (
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+                      </svg>
+                    )}
+                    <span>{darkMode ? 'Light Mode' : 'Dark Mode'}</span>
+                  </button>
+                  {isUserAllowed && (
+                    <button
+                      className="mobile-nav-sheet-display-btn"
+                      onClick={() => { setIsAdminPanelOpen(true); setMobileNavExpanded(false) }}
+                    >
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <circle cx="12" cy="8" r="4"/><path d="M6 20v-2a6 6 0 0 1 12 0v2"/>
+                      </svg>
+                      <span>Admin</span>
+                    </button>
+                  )}
+                </div>
+                <div className="mobile-nav-sheet-divider" />
                 <button className="mobile-nav-sheet-item" onClick={() => { setIsAnalyticsOpen(true); setMobileNavExpanded(false) }}>
                   <span className="mobile-nav-sheet-icon">
                     <svg width="24" height="24" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2">

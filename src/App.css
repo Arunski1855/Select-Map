@@ -14230,3 +14230,166 @@ textarea {
     min-width: 120px;
   }
 }
+
+/* ═══════════════════════════════════════════════════════════════
+   MOBILE UI OVERHAUL — ROUND 2 FIXES
+   ═══════════════════════════════════════════════════════════════ */
+
+/* Override round-1: un-hide td-header-center and td-export-btn;
+   make them compact icon-only on mobile instead */
+@media (max-width: 768px) {
+  .td-header-center {
+    display: flex !important;
+    flex-shrink: 0;
+  }
+  .td-view-toggle {
+    gap: 0;
+  }
+  .td-view-btn {
+    width: 32px;
+    height: 32px;
+    padding: 0;
+  }
+  .td-export-btn {
+    display: flex !important;
+    padding: 5px 8px;
+    font-size: 0;   /* hide text, keep icon */
+    gap: 0;
+    min-width: 32px;
+  }
+  .td-export-btn span { display: none; }
+  /* Hide FAB on Targets tab (td-add-btn handles it) */
+  .mobile-bottom-nav[data-tab="targets"] .mobile-nav-btn-primary {
+    display: none;
+  }
+}
+
+/* cs-row2: collapse when empty (Targets/Events tab or logged out) */
+@media (max-width: 768px) {
+  .cs-row2--empty {
+    display: none !important;
+  }
+}
+
+/* cs-actions on mobile: show gender pills only, hide icon buttons */
+@media (max-width: 768px) {
+  .cs-action-btn,
+  .cs-action-btn.cs-dropdown {
+    display: none !important;
+  }
+  .cs-actions {
+    overflow: visible;
+  }
+  .cs-row2 {
+    padding: 0 4px;
+    gap: 4px;
+  }
+}
+
+/* Targets dashboard: single-column on mobile (fix card overlap) */
+@media (max-width: 768px) {
+  .td-dashboard-main,
+  .td-dashboard-main--with-map {
+    grid-template-columns: 1fr !important;
+    min-height: auto;
+  }
+  .td-dashboard-right .td-hot-cards {
+    overflow-y: visible;
+    max-height: none;
+  }
+  .td-dashboard-map-col {
+    min-height: 300px;
+  }
+  .td-mini-map-wrap {
+    min-height: 220px;
+  }
+  /* Bottom padding so add btn / status pill clears nav bar */
+  .td-dashboard,
+  .targets-list-view,
+  .td-kanban-board,
+  .td-map-layout {
+    padding-bottom: calc(80px + env(safe-area-inset-bottom));
+  }
+}
+
+/* More sheet: display-row for Theme + Admin inside items */
+.mobile-nav-sheet-display-row {
+  display: flex;
+  gap: 8px;
+  padding: 12px 16px;
+  background: rgba(255,255,255,0.03);
+  border-bottom: 1px solid rgba(255,255,255,0.08);
+}
+
+.mobile-nav-sheet-display-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  padding: 10px 14px;
+  background: rgba(255,255,255,0.08);
+  border: 1px solid rgba(255,255,255,0.15);
+  color: #fff;
+  font-family: var(--font-heading-compressed);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: var(--letter-spacing-brand);
+  text-transform: uppercase;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.15s;
+}
+
+.mobile-nav-sheet-display-btn:active {
+  background: rgba(255,255,255,0.14);
+}
+
+.mobile-nav-sheet-display-btn.active {
+  background: rgba(229,0,164,0.15);
+  border-color: #E500A4;
+  color: #E500A4;
+}
+
+/* More sheet: ensure label text is always white on texture background */
+.mobile-nav-sheet-items .mobile-nav-sheet-item {
+  color: #fff;
+}
+.mobile-nav-sheet-label {
+  color: rgba(255,255,255,0.45) !important;
+}
+.mobile-sheet-label {
+  color: rgba(255,255,255,0.7) !important;
+}
+
+/* Tablet (769-1270px): hide cs-action-btn to unclutter second row */
+@media (min-width: 769px) and (max-width: 1270px) {
+  .cs-action-btn,
+  .cs-action-btn.cs-dropdown {
+    display: none;
+  }
+  .cs-search {
+    min-width: 160px;
+  }
+}
+
+/* Add Program / Add Target modal: full-width bottom sheet on mobile */
+@media (max-width: 768px) {
+  .modal-overlay {
+    align-items: flex-end;
+    padding: 0;
+  }
+  .modal-content {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    max-height: 92dvh !important;
+    overflow-y: auto !important;
+    border-top: 2px solid #E500A4;
+    animation: slideUpSheet 0.25s cubic-bezier(0.4,0,0.2,1);
+  }
+  /* Pad the form content so submit button clears safe area */
+  .modal-content .form-actions,
+  .modal-content .form-submit-row {
+    padding-bottom: calc(12px + env(safe-area-inset-bottom));
+  }
+}
