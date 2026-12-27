@@ -12,7 +12,8 @@
     "lint:fix": "eslint src/ --fix",
     "format": "prettier --write src/",
     "format:check": "prettier --check src/",
-    "check-features": "node scripts/check-features.js"
+    "check-features": "node scripts/check-features.js",
+    "test-tab-switch": "node scripts/test-tab-switch.js"
   },
   "dependencies": {
     "firebase-admin": "^13.0.0",
