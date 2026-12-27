@@ -2909,6 +2909,9 @@ function App() {
   const [pendingTargetNav, setPendingTargetNav] = useState(null) // { targetId, sport, actionItemId } waiting for list to load
   const [targetDetailInitialTab, setTargetDetailInitialTab] = useState('info')
   const [targetDetailFocusItemId, setTargetDetailFocusItemId] = useState(null)
+  const [pendingProgramNav, setPendingProgramNav] = useState(null) // { programId, sport, actionItemId } waiting for tab+programs to load
+  const [programDetailInitialTab, setProgramDetailInitialTab] = useState('info')
+  const [programDetailFocusItemId, setProgramDetailFocusItemId] = useState(null)
   const [isTargetFormOpen, setIsTargetFormOpen] = useState(false)
   const [editingTarget, setEditingTarget] = useState(null)
   const [targetsSport, setTargetsSport] = useState('basketball') // which sport we're viewing targets for
@@ -3160,6 +3163,19 @@ function App() {
     setPendingTargetNav(null)
   }, [targetPrograms, loadedTargetsSport, pendingTargetNav]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Open a pending inbox navigation for a program once programs load on the right tab
+  useEffect(() => {
+    if (!pendingProgramNav || isLoading || programs.length === 0) return
+    const prog = programs.find(p => p.id === pendingProgramNav.programId)
+    if (prog) {
+      setSelectedProgram(prog)
+      setProgramDetailInitialTab('actions')
+      setProgramDetailFocusItemId(pendingProgramNav.actionItemId || null)
+    } else {
+      toast.error('That program no longer exists — it may have been removed.')
+    }
+    setPendingProgramNav(null)
+  }, [programs, isLoading, pendingProgramNav]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Subscribe to all contract details for the current sport (auth-gated)
   useEffect(() => {
@@ -5828,11 +5844,14 @@ function App() {
               mtZionPrograms={selectedMtZionGroup}
               sport={sportKey}
               isOpen={!!selectedProgram}
-              onClose={() => { setSelectedProgram(null); setSelectedMtZionGroup(null) }}
+              onClose={() => { setSelectedProgram(null); setSelectedMtZionGroup(null); setProgramDetailInitialTab('info'); setProgramDetailFocusItemId(null) }}
               isUserAllowed={isUserAllowed}
               user={user}
-              onEdit={(p) => { setSelectedProgram(null); setSelectedMtZionGroup(null); openEditForm(p) }}
-              onDelete={(id) => { setSelectedProgram(null); setSelectedMtZionGroup(null); handleDeleteProgram(id) }}
+              onEdit={(p) => { setSelectedProgram(null); setSelectedMtZionGroup(null); setProgramDetailInitialTab('info'); setProgramDetailFocusItemId(null); openEditForm(p) }}
+              onDelete={(id) => { setSelectedProgram(null); setSelectedMtZionGroup(null); setProgramDetailInitialTab('info'); setProgramDetailFocusItemId(null); handleDeleteProgram(id) }}
+              allowedUsers={allowedUsers}
+              initialTab={programDetailInitialTab}
+              focusProgramActionItemId={programDetailFocusItemId}
             />
           </div>
         )}
@@ -6282,6 +6301,14 @@ function App() {
             // List loading or switching sport — store and open once it arrives
             setPendingTargetNav({ targetId, sport, actionItemId: actionItemId || null })
           }
+        }}
+        onNavigateToProgram={({ programId, sport: notifSport, actionItemId }) => {
+          // Switch to the right tab based on sport
+          const targetTab = notifSport === 'football' ? 'all-football'
+            : notifSport === '3ssb' ? '3ssb'
+            : 'basketball'
+          setActiveTab(targetTab)
+          setPendingProgramNav({ programId, actionItemId: actionItemId || null })
         }}
       />
 

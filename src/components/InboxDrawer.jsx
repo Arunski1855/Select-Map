@@ -2,7 +2,7 @@ import React, { useEffect, useState, useCallback } from 'react'
 import { subscribeToUserNotifications, markNotificationRead, markAllNotificationsRead } from '../firebase'
 import './InboxDrawer.css'
 
-function InboxDrawer({ isOpen, onClose, user, onNavigateToTarget }) {
+function InboxDrawer({ isOpen, onClose, user, onNavigateToTarget, onNavigateToProgram }) {
   const [notifications, setNotifications] = useState([])
 
   useEffect(() => {
@@ -28,11 +28,14 @@ function InboxDrawer({ isOpen, onClose, user, onNavigateToTarget }) {
 
   const handleClickRow = useCallback(async (notif) => {
     await handleMarkRead(notif)
-    if (notif.targetId && onNavigateToTarget) {
+    if (notif.programId && onNavigateToProgram) {
+      onNavigateToProgram({ programId: notif.programId, sport: notif.sport, actionItemId: notif.actionItemId })
+      onClose()
+    } else if (notif.targetId && onNavigateToTarget) {
       onNavigateToTarget({ targetId: notif.targetId, sport: notif.sport, actionItemId: notif.actionItemId })
       onClose()
     }
-  }, [handleMarkRead, onNavigateToTarget, onClose])
+  }, [handleMarkRead, onNavigateToTarget, onNavigateToProgram, onClose])
 
   const formatTime = (ts) => {
     if (!ts) return ''
@@ -78,7 +81,7 @@ function InboxDrawer({ isOpen, onClose, user, onNavigateToTarget }) {
             </div>
           ) : (
             sorted.map((notif) => {
-              const isClickable = !!(notif.targetId && onNavigateToTarget)
+              const isClickable = !!(notif.targetId && onNavigateToTarget) || !!(notif.programId && onNavigateToProgram)
               return (
                 <div
                   key={notif.id}
@@ -94,8 +97,8 @@ function InboxDrawer({ isOpen, onClose, user, onNavigateToTarget }) {
                       <span className="inbox-row-sender">
                         {notif.fromUser?.split('@')[0] || 'Team'}
                       </span>
-                      {notif.targetName && (
-                        <span className="inbox-row-school">{notif.targetName}</span>
+                      {(notif.targetName || notif.programName) && (
+                        <span className="inbox-row-school">{notif.targetName || notif.programName}</span>
                       )}
                       <span className="inbox-row-time">{formatTime(notif.timestamp)}</span>
                       {!notif.read && <span className="inbox-row-dot" />}

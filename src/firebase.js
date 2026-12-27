@@ -829,6 +829,37 @@ export const updateTargetActionItemStatus = async (sport, targetId, itemId, done
   await update(itemRef, { done, completedAt: done ? Date.now() : null })
 }
 
+// Program Action Items (for signed/active programs in DetailPanel)
+export const addProgramActionItem = async (sport, programId, itemData) => {
+  const itemsRef = ref(database, `programActionItems/${sport}/${programId}`)
+  const newRef = push(itemsRef)
+  await set(newRef, { ...itemData, id: newRef.key })
+  return newRef.key
+}
+
+export const subscribeToProgramActionItems = (sport, programId, callback, onError) => {
+  const itemsRef = ref(database, `programActionItems/${sport}/${programId}`)
+  return onValue(itemsRef, (snapshot) => {
+    const data = snapshot.val()
+    const items = data ? Object.values(data).sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0)) : []
+    callback(items)
+  }, (error) => {
+    logger.error('Firebase program action items error:', error)
+    callback([])
+    if (onError) onError(error)
+  })
+}
+
+export const deleteProgramActionItem = async (sport, programId, itemId) => {
+  const itemRef = ref(database, `programActionItems/${sport}/${programId}/${itemId}`)
+  await remove(itemRef)
+}
+
+export const updateProgramActionItemStatus = async (sport, programId, itemId, done) => {
+  const itemRef = ref(database, `programActionItems/${sport}/${programId}/${itemId}`)
+  await update(itemRef, { done, completedAt: done ? Date.now() : null })
+}
+
 // User Notifications (in-app inbox)
 export const addUserNotification = async (email, notifData) => {
   const key = sanitizeEmailForKey(email)
