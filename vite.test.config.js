@@ -13,6 +13,8 @@ export default defineConfig({
       // Stub firebase/app and firebase/auth (may be imported transitively)
       { find: 'firebase/app', replacement: resolve(__dirname, 'src/test/firebase-database.mock.js') },
       { find: 'firebase/auth', replacement: resolve(__dirname, 'src/test/firebase-database.mock.js') },
+      // Stub Vercel Blob client upload
+      { find: '@vercel/blob/client', replacement: resolve(__dirname, 'src/test/blob.mock.js') }
     ]
   },
   build: {

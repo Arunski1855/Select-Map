@@ -313,3 +313,7 @@ export const getBasketballTierMigrationPreview = async () => ({
 
 export const executeBasketballTierMigration = async (assignments) => Object.keys(assignments).length
 
+export const updateTargetActionItem = async (sport, targetId, itemId, updates) => {
+  const items = _actionItems[sport]?.[targetId] || {}
+  if (items[itemId]) Object.assign(items[itemId], updates)
+}
