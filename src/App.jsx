@@ -2909,6 +2909,10 @@ function App() {
   const [pendingTargetNav, setPendingTargetNav] = useState(null) // { targetId, sport, actionItemId } waiting for list to load
   const [targetDetailInitialTab, setTargetDetailInitialTab] = useState('info')
   const [targetDetailFocusItemId, setTargetDetailFocusItemId] = useState(null)
+  const [pendingProgramNav, setPendingProgramNav] = useState(null) // { programId, targetTab, actionItemId } waiting for tab+programs to load
+  const [loadedProgramsTab, setLoadedProgramsTab] = useState(null) // which activeTab the current programs list is for
+  const [programDetailInitialTab, setProgramDetailInitialTab] = useState('info')
+  const [programDetailFocusItemId, setProgramDetailFocusItemId] = useState(null)
   const [isTargetFormOpen, setIsTargetFormOpen] = useState(false)
   const [editingTarget, setEditingTarget] = useState(null)
   const [targetsSport, setTargetsSport] = useState('basketball') // which sport we're viewing targets for
@@ -3100,11 +3104,15 @@ function App() {
     if (activeTab === 'events' || activeTab === 'targets') return
 
     const sportKey = (activeTab === 'sterling' || activeTab === 'all-football') ? 'football' : activeTab
+    const tab = activeTab
+
+    setLoadedProgramsTab(null) // prevent pending inbox nav from firing against stale list
 
     // Serve from cache immediately — instant tab switch on return visit
     if (programsCacheRef.current[sportKey]) {
       setPrograms(applyTabFilter(programsCacheRef.current[sportKey], activeTab))
       setIsLoading(false)
+      setLoadedProgramsTab(tab) // mark ready so inbox nav can resolve
       return // subscription already running for this sport
     }
 
@@ -3124,6 +3132,7 @@ function App() {
       const curSportKey = (curTab === 'sterling' || curTab === 'all-football') ? 'football' : curTab
       if (curSportKey === sportKey) {
         setPrograms(applyTabFilter(processed, curTab))
+        setLoadedProgramsTab(curTab)
         setIsLoading(false)
       }
     })
@@ -3227,6 +3236,21 @@ function App() {
     setPendingTargetNav(null)
   }, [targetPrograms, loadedTargetsSport, pendingTargetNav]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Open a pending inbox navigation for a program once the right tab's programs have loaded
+  useEffect(() => {
+    if (!pendingProgramNav || !loadedProgramsTab) return
+    // Wait until the list for the requested tab arrives
+    if (loadedProgramsTab !== pendingProgramNav.targetTab) return
+    const prog = programs.find(p => p.id === pendingProgramNav.programId)
+    if (prog) {
+      setSelectedProgram(prog)
+      setProgramDetailInitialTab('actions')
+      setProgramDetailFocusItemId(pendingProgramNav.actionItemId || null)
+    } else {
+      toast.error('That program no longer exists — it may have been removed.')
+    }
+    setPendingProgramNav(null)
+  }, [programs, loadedProgramsTab, pendingProgramNav]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Cache contract details by sportKey; subscriptions kept alive (same pattern as programs)
   const contractsCacheRef = useRef({})
@@ -5928,11 +5952,14 @@ function App() {
               mtZionPrograms={selectedMtZionGroup}
               sport={sportKey}
               isOpen={!!selectedProgram}
-              onClose={() => { setSelectedProgram(null); setSelectedMtZionGroup(null) }}
+              onClose={() => { setSelectedProgram(null); setSelectedMtZionGroup(null); setProgramDetailInitialTab('info'); setProgramDetailFocusItemId(null) }}
               isUserAllowed={isUserAllowed}
               user={user}
-              onEdit={(p) => { setSelectedProgram(null); setSelectedMtZionGroup(null); openEditForm(p) }}
-              onDelete={(id) => { setSelectedProgram(null); setSelectedMtZionGroup(null); handleDeleteProgram(id) }}
+              onEdit={(p) => { setSelectedProgram(null); setSelectedMtZionGroup(null); setProgramDetailInitialTab('info'); setProgramDetailFocusItemId(null); openEditForm(p) }}
+              onDelete={(id) => { setSelectedProgram(null); setSelectedMtZionGroup(null); setProgramDetailInitialTab('info'); setProgramDetailFocusItemId(null); handleDeleteProgram(id) }}
+              allowedUsers={allowedUsers}
+              initialTab={programDetailInitialTab}
+              focusProgramActionItemId={programDetailFocusItemId}
             />
           </div>
         )}
@@ -6382,6 +6409,14 @@ function App() {
             // List loading or switching sport — store and open once it arrives
             setPendingTargetNav({ targetId, sport, actionItemId: actionItemId || null })
           }
+        }}
+        onNavigateToProgram={({ programId, sport: notifSport, actionItemId }) => {
+          // Switch to the right tab based on sport
+          const targetTab = notifSport === 'football' ? 'all-football'
+            : notifSport === '3ssb' ? '3ssb'
+            : 'basketball'
+          setActiveTab(targetTab)
+          setPendingProgramNav({ programId, targetTab, actionItemId: actionItemId || null })
         }}
       />
 
