@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react'
+import React, { useEffect, useState, useCallback, useRef } from 'react'
 import { subscribeToUserNotifications, markNotificationRead, markAllNotificationsRead } from '../firebase'
 import './InboxDrawer.css'
 
@@ -38,6 +38,8 @@ const extractActionText = (msg) => {
 
 function InboxDrawer({ isOpen, onClose, user, onNavigateToTarget }) {
   const [notifications, setNotifications] = useState([])
+  const [swipeOffsets, setSwipeOffsets] = useState({})
+  const swipeRef = useRef({ id: null, startX: 0, deltaX: 0, swiped: false })
 
   useEffect(() => {
     if (!user?.email) return
@@ -61,12 +63,44 @@ function InboxDrawer({ isOpen, onClose, user, onNavigateToTarget }) {
   }
 
   const handleClickRow = useCallback(async (notif) => {
+    if (swipeRef.current.swiped) return
     await handleMarkRead(notif)
     if (notif.targetId && onNavigateToTarget) {
       onNavigateToTarget({ targetId: notif.targetId, sport: notif.sport, actionItemId: notif.actionItemId })
       onClose()
     }
   }, [handleMarkRead, onNavigateToTarget, onClose])
+
+  const handleTouchStart = useCallback((e, notifId) => {
+    swipeRef.current = { id: notifId, startX: e.touches[0].clientX, deltaX: 0, swiped: false }
+  }, [])
+
+  const handleTouchMove = useCallback((e, notifId) => {
+    if (swipeRef.current.id !== notifId) return
+    const deltaX = e.touches[0].clientX - swipeRef.current.startX
+    if (deltaX < 0) {
+      swipeRef.current.deltaX = deltaX
+      setSwipeOffsets(prev => ({ ...prev, [notifId]: Math.max(deltaX, -120) }))
+    }
+  }, [])
+
+  const handleTouchEnd = useCallback(async (notif) => {
+    if (swipeRef.current.id !== notif.id) return
+    const { deltaX } = swipeRef.current
+    if (Math.abs(deltaX) > 10) {
+      swipeRef.current.swiped = true
+      setTimeout(() => { swipeRef.current.swiped = false }, 100)
+    }
+    swipeRef.current = { id: null, startX: 0, deltaX: 0, swiped: swipeRef.current.swiped }
+    if (deltaX < -60 && !notif.read) {
+      setSwipeOffsets(prev => ({ ...prev, [notif.id]: -400 }))
+      await handleMarkRead(notif)
+      setTimeout(() => setSwipeOffsets(prev => { const n = { ...prev }; delete n[notif.id]; return n }), 300)
+    } else {
+      setSwipeOffsets(prev => ({ ...prev, [notif.id]: 0 }))
+      setTimeout(() => setSwipeOffsets(prev => { const n = { ...prev }; delete n[notif.id]; return n }), 300)
+    }
+  }, [handleMarkRead])
 
   // Sort newest first
   const sorted = [...notifications].sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0))
@@ -117,41 +151,58 @@ function InboxDrawer({ isOpen, onClose, user, onNavigateToTarget }) {
               const title = notif.targetName || 'Action Item'
               const preview = extractActionText(notif.message)
               const initial = getSenderInitial(notif.fromUser)
+              const offset = swipeOffsets[notif.id] ?? null
+              const isTracking = swipeRef.current.id === notif.id
+              const revealOpacity = offset !== null ? Math.min(Math.abs(offset) / 60, 1) : 0
 
               return (
-                <div
-                  key={notif.id}
-                  className={`inbox-row${notif.read ? '' : ' unread'}${isClickable ? ' clickable' : ''}`}
-                  onClick={isClickable ? () => handleClickRow(notif) : undefined}
-                  role={isClickable ? 'button' : undefined}
-                  tabIndex={isClickable ? 0 : undefined}
-                  onKeyDown={isClickable ? (e) => e.key === 'Enter' && handleClickRow(notif) : undefined}
-                >
-                  {/* Unread dot column */}
-                  <div className="inbox-dot-col">
-                    {!notif.read && <span className="inbox-unread-dot" />}
-                  </div>
-
-                  {/* Square thumbnail */}
-                  <div className={`inbox-thumb${notif.read ? '' : ' unread'}`}>
-                    <span className="inbox-thumb-initial">{initial}</span>
-                  </div>
-
-                  {/* Content */}
-                  <div className="inbox-row-content">
-                    <div className="inbox-row-title-row">
-                      <span className="inbox-row-title">{title}</span>
-                      <span className="inbox-row-time">{formatRowTime(notif.timestamp)}</span>
+                <div key={notif.id} className="inbox-row-wrapper">
+                  {/* Swipe-reveal action */}
+                  {!notif.read && (
+                    <div className="inbox-swipe-action" style={{ opacity: revealOpacity }}>
+                      ✓ READ
                     </div>
-                    {notif.fromUser && (
-                      <div className="inbox-row-from">{notif.fromUser.split('@')[0]}</div>
-                    )}
-                    {preview && (
-                      <div className="inbox-row-preview">{preview}</div>
-                    )}
-                    {isClickable && (
-                      <div className="inbox-row-cta">View action item →</div>
-                    )}
+                  )}
+                  <div
+                    className={`inbox-row${notif.read ? '' : ' unread'}${isClickable ? ' clickable' : ''}`}
+                    onClick={isClickable ? () => handleClickRow(notif) : undefined}
+                    role={isClickable ? 'button' : undefined}
+                    tabIndex={isClickable ? 0 : undefined}
+                    onKeyDown={isClickable ? (e) => e.key === 'Enter' && handleClickRow(notif) : undefined}
+                    onTouchStart={(e) => handleTouchStart(e, notif.id)}
+                    onTouchMove={(e) => handleTouchMove(e, notif.id)}
+                    onTouchEnd={() => handleTouchEnd(notif)}
+                    style={{
+                      transform: offset !== null ? `translateX(${offset}px)` : undefined,
+                      transition: isTracking ? 'none' : 'transform 250ms ease-out',
+                    }}
+                  >
+                    {/* Unread dot column */}
+                    <div className="inbox-dot-col">
+                      {!notif.read && <span className="inbox-unread-dot" />}
+                    </div>
+
+                    {/* Square thumbnail */}
+                    <div className={`inbox-thumb${notif.read ? '' : ' unread'}`}>
+                      <span className="inbox-thumb-initial">{initial}</span>
+                    </div>
+
+                    {/* Content */}
+                    <div className="inbox-row-content">
+                      <div className="inbox-row-title-row">
+                        <span className="inbox-row-title">{title}</span>
+                        <span className="inbox-row-time">{formatRowTime(notif.timestamp)}</span>
+                      </div>
+                      {notif.fromUser && (
+                        <div className="inbox-row-from">{notif.fromUser.split('@')[0]}</div>
+                      )}
+                      {preview && (
+                        <div className="inbox-row-preview">{preview}</div>
+                      )}
+                      {isClickable && (
+                        <div className="inbox-row-cta">View action item →</div>
+                      )}
+                    </div>
                   </div>
                 </div>
               )

@@ -186,6 +186,31 @@
   margin: 0;
 }
 
+/* ── Swipe wrapper ── */
+.inbox-row-wrapper {
+  position: relative;
+  overflow: hidden;
+}
+
+.inbox-swipe-action {
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  padding: 0 24px;
+  background: #E500A4;
+  font-family: 'adidas FG Compressed', 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #ffffff;
+  pointer-events: none;
+  user-select: none;
+}
+
 /* ── Notification row ── */
 .inbox-row {
   display: flex;
