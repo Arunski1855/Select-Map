@@ -223,7 +223,16 @@ function ActionsTab({ targetId, sport, targetName, user, allowedUsers, isUserAll
                   />
                 </div>
                 <div>
-                  <label className="tdp-action-form-label">Tag Colleagues</label>
+                  <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginBottom: '4px' }}>
+                    <label className="tdp-action-form-label" style={{ margin: 0 }}>Tag Colleagues</label>
+                    {user?.email && !taggedUsers.includes(user.email.toLowerCase()) && (
+                      <button
+                        type="button"
+                        className="tdp-tag-me-btn"
+                        onClick={() => setTaggedUsers(prev => [...prev, user.email.toLowerCase()])}
+                      >+ Tag me</button>
+                    )}
+                  </div>
                   <div className="tdp-tag-field" style={{ position: 'relative' }}>
                     <div className="tdp-tag-chips">
                       {taggedUsers.map(email => (
