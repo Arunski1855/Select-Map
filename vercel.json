@@ -25,7 +25,7 @@
         },
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self' https://www.googletagmanager.com https://*.firebaseio.com https://*.googleapis.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://*.firebaseio.com wss://*.firebaseio.com https://*.googleapis.com https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://o4508952174829568.ingest.sentry.io https://api.resend.com https://*.openstreetmap.org https://*.arcgisonline.com https://tiles.stadiamaps.com https://api.mapbox.com; worker-src 'self' blob:; frame-ancestors 'none';"
+          "value": "default-src 'self'; script-src 'self' https://www.googletagmanager.com https://*.firebaseio.com https://*.googleapis.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://*.firebaseio.com wss://*.firebaseio.com https://*.googleapis.com https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://o4508952174829568.ingest.sentry.io https://api.resend.com https://*.openstreetmap.org https://*.arcgisonline.com https://tiles.stadiamaps.com https://api.mapbox.com; worker-src 'self' blob:; frame-ancestors 'none';"
         },
         {
           "key": "Strict-Transport-Security",
