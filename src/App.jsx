@@ -5688,7 +5688,7 @@ function App() {
         )}
 
         {/* Floating status footer — overlays map, does not push content */}
-        <footer className="footer">
+        <footer className={`footer${activeTab === 'targets' ? ' footer--targets' : ''}`}>
           {(activeTab === 'basketball' || activeTab === 'football' || activeTab === 'sterling' || activeTab === 'all-football') && (
             <div className="stier-banner">
               <span className="stier-text">WELCOME TO THE S-TIER</span>
@@ -5703,6 +5703,7 @@ function App() {
             {user && ` | Signed in as ${user.email}`}
           </p>
         </footer>
+
       </main>
 
       {/* Mobile Bottom Navigation Bar */}

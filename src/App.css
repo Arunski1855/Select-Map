@@ -14444,3 +14444,22 @@ textarea {
     z-index: 2000;
   }
 }
+
+/* ═══════════════════════════════════════════════════════════════
+   MOBILE UI OVERHAUL — ROUND 4 FIXES
+   ═══════════════════════════════════════════════════════════════ */
+
+/* Contracts Layer legend: lift above bottom bar + status strip + safe area */
+@media (max-width: 768px) {
+  .contract-map-legend {
+    bottom: calc(80px + env(safe-area-inset-bottom));
+    right: 10px;
+  }
+}
+
+/* Footer status pill: hide on Targets tab on phones (KPI numbers row already shows the count) */
+@media (max-width: 768px) {
+  .footer--targets {
+    display: none;
+  }
+}

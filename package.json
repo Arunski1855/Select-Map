@@ -12,7 +12,8 @@
     "lint:fix": "eslint src/ --fix",
     "format": "prettier --write src/",
     "format:check": "prettier --check src/",
-    "check-features": "node scripts/check-features.js"
+    "check-features": "node scripts/check-features.js",
+    "check-mobile": "node scripts/check-mobile-reachability.js"
   },
   "dependencies": {
     "@sentry/react": "^10.0.0",
@@ -36,6 +37,7 @@
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-react": "^7.37.5",
     "eslint-plugin-react-hooks": "^5.0.0",
+    "playwright": "^1.66.1",
     "prettier": "^3.8.1",
     "sharp": "^0.34.5",
     "vite": "^6.0.0"
