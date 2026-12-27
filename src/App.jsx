@@ -422,7 +422,7 @@ function FlyToMarker({ position }) {
 }
 
 // Hover Preview Card - shows on marker hover
-function HoverPreviewCard({ program, position, regionColor }) {
+function HoverPreviewCard({ program, position, regionColor, closeTimerRef, onClose }) {
   if (!program) return null
 
   // Position card near cursor but keep it on screen
@@ -432,7 +432,12 @@ function HoverPreviewCard({ program, position, regionColor }) {
   }
 
   return (
-    <div className="hover-preview-card" style={style}>
+    <div
+      className="hover-preview-card"
+      style={style}
+      onMouseEnter={() => clearTimeout(closeTimerRef.current)}
+      onMouseLeave={() => { closeTimerRef.current = setTimeout(onClose, 400) }}
+    >
       <div className="hpc-header" style={{ borderLeftColor: regionColor || '#000' }}>
         {program.logo && (
           <img src={program.logo} alt="" className="hpc-logo" />
@@ -2933,6 +2938,7 @@ function App() {
   // Hover preview state
   const [hoveredProgram, setHoveredProgram] = useState(null)
   const [hoverPosition, setHoverPosition] = useState({ x: 0, y: 0 })
+  const hoverCloseTimerRef = useRef(null)
 
   // School directory panel + map labels
   const [showSchoolDirectory, setShowSchoolDirectory] = useState(false)
@@ -5892,12 +5898,13 @@ function App() {
                           setHoveredProgram(null)
                         },
                         mouseover: (e) => {
+                          clearTimeout(hoverCloseTimerRef.current)
                           const { clientX, clientY } = e.originalEvent
                           setHoverPosition({ x: clientX, y: clientY })
                           setHoveredProgram(program)
                         },
                         mouseout: () => {
-                          setHoveredProgram(null)
+                          hoverCloseTimerRef.current = setTimeout(() => setHoveredProgram(null), 400)
                         }
                       }}
                     >
@@ -5934,6 +5941,8 @@ function App() {
                 program={hoveredProgram}
                 position={hoverPosition}
                 regionColor={REGIONS[hoveredProgram.region]?.color}
+                closeTimerRef={hoverCloseTimerRef}
+                onClose={() => setHoveredProgram(null)}
               />
             )}
 
