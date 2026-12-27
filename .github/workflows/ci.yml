@@ -23,6 +23,9 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Check required features and tabs
+        run: npm run check-features
+
       - name: Build
         run: npm run build
         env:
