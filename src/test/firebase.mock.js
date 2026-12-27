@@ -275,10 +275,3 @@ export const getBasketballTierMigrationPreview = async () => ({
 
 export const executeBasketballTierMigration = async (assignments) => Object.keys(assignments).length
 
-// Target notes stubs
-export const addTargetNote = async () => {}
-export const subscribeToTargetNotes = (a, b, cb) => { cb([]); return () => {} }
-export const deleteTargetNote = async () => {}
-export const addTargetRankingMetric = async () => {}
-export const subscribeToTargetRankingMetrics = (a, b, cb) => { cb([]); return () => {} }
-export const deleteTargetRankingMetric = async () => {}
