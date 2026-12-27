@@ -201,3 +201,14 @@
   font-size: 14px;
   color: #fff;
 }
+
+.pash-ios-fallback {
+  font-size: 11px;
+  color: #666;
+  letter-spacing: 0.04em;
+  line-height: 1.4;
+  border-top: 1px solid #222;
+  padding-top: 12px;
+  margin-top: 4px;
+}
+.pash-ios-fallback strong { color: #999; }

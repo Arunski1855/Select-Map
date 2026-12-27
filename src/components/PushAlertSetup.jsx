@@ -99,21 +99,24 @@ function IOSGuide({ onDone }) {
         </li>
         <li>
           <span className="pash-step-num">2</span>
-          <span>Tap the <strong>Share</strong> button <span className="pash-share-icon">⬆</span> at the bottom</span>
+          <span>Tap the <strong>three lines</strong> at the left of the address bar (looks like ☰)</span>
         </li>
         <li>
           <span className="pash-step-num">3</span>
-          <span>Scroll down and tap <strong>Add to Home Screen</strong></span>
+          <span>Tap <strong>Share</strong>, then <strong>View More</strong></span>
         </li>
         <li>
           <span className="pash-step-num">4</span>
-          <span>Tap <strong>Add</strong> in the top right</span>
+          <span>Tap <strong>Add to Home Screen</strong>, leave &ldquo;Open as Web App&rdquo; on, tap <strong>Add</strong></span>
         </li>
         <li>
           <span className="pash-step-num">5</span>
           <span>Open the app from your Home Screen, then come back here and tap <strong>Enable Alerts</strong></span>
         </li>
       </ol>
+      <p className="pash-ios-fallback">
+        <strong>Don&apos;t see three lines?</strong> Look for a <strong>Share ⬆</strong> button at the bottom of Safari instead, then tap <strong>Add to Home Screen</strong>.
+      </p>
       <button className="pash-btn-enable" onClick={onDone}>
         I&apos;VE ADDED IT → ENABLE ALERTS
       </button>
