@@ -18,8 +18,8 @@ function formatPhone(phone) {
   return phone
 }
 
-function TargetDetailPanel({ target, sport, isOpen, onClose, isUserAllowed, user, onEdit, onDelete, onStatusChange, allowedUsers }) {
-  const [activeTab, setActiveTab] = useState('info')
+function TargetDetailPanel({ target, sport, isOpen, onClose, isUserAllowed, user, onEdit, onDelete, onStatusChange, allowedUsers, initialTab, focusActionItemId }) {
+  const [activeTab, setActiveTab] = useState(initialTab || 'info')
   const [notes, setNotes] = useState([])
   const [newNote, setNewNote] = useState('')
   const [noteLoading, setNoteLoading] = useState(false)
@@ -45,13 +45,13 @@ function TargetDetailPanel({ target, sport, isOpen, onClose, isUserAllowed, user
   }, [target?.id, sport])
 
   useEffect(() => {
-    setActiveTab('info')
+    setActiveTab(initialTab || 'info')
     setSheetHeight(null)
     setNotes([])
     setNewNote('')
     setRankingMetrics([])
     setNewRanking('')
-  }, [target?.id])
+  }, [target?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!isOpen) setSheetHeight(null)
@@ -365,6 +365,7 @@ function TargetDetailPanel({ target, sport, isOpen, onClose, isUserAllowed, user
             user={user}
             allowedUsers={allowedUsers}
             isUserAllowed={isUserAllowed}
+            scrollToItemId={focusActionItemId}
           />
         )}
 
