@@ -3023,9 +3023,20 @@ function App() {
   // Keep activeTabRef in sync for use inside async Firebase callbacks
   useEffect(() => { activeTabRef.current = activeTab }, [activeTab])
 
-  // Subscribe to auth state
+  // Subscribe to auth state; clear auth-gated caches on sign-out so a new
+  // sign-in never sees a previous user's contract data from the cache.
   useEffect(() => {
-    const unsubscribe = onAuthChange(setUser)
+    const unsubscribe = onAuthChange((nextUser) => {
+      if (!nextUser) {
+        // User signed out — purge contract cache and tear down contract subscriptions
+        // so the next sign-in fetches fresh data for that user.
+        contractsCacheRef.current = {}
+        Object.values(contractsSubscriptionsRef.current).forEach(unsub => unsub())
+        contractsSubscriptionsRef.current = {}
+        setAllContractDetails({})
+      }
+      setUser(nextUser)
+    })
     return () => unsubscribe()
   }, [])
 
