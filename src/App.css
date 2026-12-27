@@ -13950,3 +13950,62 @@ textarea {
 }
 .cs-clear-filters:hover { color: #fff; border-color: rgba(255,255,255,0.5); }
 
+/* ── Mobile command strip: tabs on own scrollable row ── */
+@media (max-width: 768px) {
+  .command-strip {
+    flex-wrap: wrap;
+    height: auto;
+    padding: 0;
+    overflow: hidden;
+  }
+
+  .cs-tabs {
+    width: 100%;
+    flex-shrink: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    height: 36px;
+    padding: 0 4px;
+    gap: 0;
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+  }
+
+  .cs-tabs::-webkit-scrollbar { display: none; }
+
+  /* Row 2: search + actions in a scrollable container */
+  .cs-row2 {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    min-height: 32px;
+  }
+
+  .cs-row2::-webkit-scrollbar { display: none; }
+
+  .cs-search {
+    max-width: none;
+    height: 32px;
+    min-width: 120px; /* always visible in row 2 */
+  }
+
+  .cs-actions {
+    height: 32px;
+  }
+
+  .cs-strip-divider { display: none; }
+
+  .cs-count { display: none; }
+
+  .cs-gender-pill {
+    height: 20px;
+    padding: 0 6px;
+    font-size: 0.58rem;
+  }
+}
+

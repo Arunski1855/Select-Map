@@ -2849,6 +2849,20 @@ function App() {
     })
   }, [pinInput])
 
+  // Scroll active tab into view within the tab strip (mobile swipe fix)
+  useEffect(() => {
+    const strip = document.querySelector('.cs-tabs')
+    const activeEl = strip && strip.querySelector('.cs-tab.active')
+    if (!strip || !activeEl) return
+    const sr = strip.getBoundingClientRect()
+    const tr = activeEl.getBoundingClientRect()
+    if (tr.left < sr.left) {
+      strip.scrollLeft += tr.left - sr.left - 8
+    } else if (tr.right > sr.right) {
+      strip.scrollLeft += tr.right - sr.right + 8
+    }
+  }, [activeTab])
+
   // Subscribe to auth state
   useEffect(() => {
     const unsubscribe = onAuthChange(setUser)
@@ -4348,6 +4362,8 @@ function App() {
           ))}
         </nav>
 
+        {/* CENTER: Search + RIGHT: Actions — wrapped so row 2 scrolls on mobile */}
+        <div className="cs-row2">
         {/* CENTER: Search */}
         {activeTab !== 'events' && activeTab !== 'targets' && user && (
           <div className={`cs-search${searchFocused ? ' cs-search--focused' : ''}`}>
@@ -4550,6 +4566,7 @@ function App() {
 
           </div>
         )}
+        </div>{/* end cs-row2 */}
 
       </div>{/* end command-strip */}
 
