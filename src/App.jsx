@@ -5465,6 +5465,12 @@ function App() {
         isOpen={isInboxOpen}
         onClose={() => setIsInboxOpen(false)}
         user={user}
+        onNavigateToTarget={({ targetId, sport: notifSport }) => {
+          setActiveTab('targets')
+          if (notifSport && notifSport !== targetsSport) setTargetsSport(notifSport)
+          const target = targetPrograms.find(t => t.id === targetId)
+          if (target) setSelectedTargetProgram(target)
+        }}
       />
 
       <AddEventForm
