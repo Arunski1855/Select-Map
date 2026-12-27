@@ -8137,11 +8137,11 @@ textarea {
 
 .td-add-btn:hover {
   background: var(--adi-magenta-light);
+}
 
 /* Mobile FAB — hidden on desktop */
 .td-fab {
   display: none;
-}
 }
 
 /* Export button + dropdown */

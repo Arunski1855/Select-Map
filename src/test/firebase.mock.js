@@ -18,10 +18,9 @@ const _programs = {
   football: [
     { id: 'fb1', name: 'KC Warriors', city: 'Kansas City', state: 'MO', level: 'Mahomes', isSelect: true, logo: '', coordinates: [39.09, -94.57], region: 'Midwest' },
     { id: 'fb2', name: 'Chicago Storm', city: 'Chicago', state: 'IL', level: 'Mahomes', isSelect: true, logo: '', coordinates: [41.88, -87.63], region: 'Midwest' },
-  ],
-  sterling: [
     { id: 'st1', name: 'Dallas Blaze', city: 'Dallas', state: 'TX', level: 'Gold', isSelect: true, logo: '', coordinates: [32.78, -96.80], region: 'South' },
   ],
+  sterling: [],
   'all-football': [],
   '3ssb': [
     { id: '3ssb1', name: 'NYC Ballers', city: 'New York', state: 'NY', logo: '', coordinates: [40.71, -74.01], region: 'Northeast' },
