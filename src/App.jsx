@@ -2909,6 +2909,10 @@ function App() {
   const [pendingTargetNav, setPendingTargetNav] = useState(null) // { targetId, sport, actionItemId } waiting for list to load
   const [targetDetailInitialTab, setTargetDetailInitialTab] = useState('info')
   const [targetDetailFocusItemId, setTargetDetailFocusItemId] = useState(null)
+  const [pendingProgramNav, setPendingProgramNav] = useState(null) // { programId, targetTab, actionItemId } waiting for tab+programs to load
+  const [loadedProgramsTab, setLoadedProgramsTab] = useState(null) // which activeTab the current programs list is for
+  const [programDetailInitialTab, setProgramDetailInitialTab] = useState('info')
+  const [programDetailFocusItemId, setProgramDetailFocusItemId] = useState(null)
   const [isTargetFormOpen, setIsTargetFormOpen] = useState(false)
   const [editingTarget, setEditingTarget] = useState(null)
   const [targetsSport, setTargetsSport] = useState('basketball') // which sport we're viewing targets for
@@ -2940,6 +2944,13 @@ function App() {
 
   // Ref for map screenshot
   const mapRef = useRef(null)
+
+  // Cache programs by sportKey ('basketball' | 'football') so tab switches are instant
+  const programsCacheRef = useRef({})
+  // Active subscriptions by sportKey — kept alive for the app lifetime
+  const programsSubscriptionsRef = useRef({})
+  // Mirror of activeTab for use inside async Firebase callbacks
+  const activeTabRef = useRef(activeTab)
 
   const handleExportMap = useCallback(async () => {
     const node = mapRef.current
@@ -3013,9 +3024,23 @@ function App() {
     }
   }, [activeTab])
 
-  // Subscribe to auth state
+  // Keep activeTabRef in sync for use inside async Firebase callbacks
+  useEffect(() => { activeTabRef.current = activeTab }, [activeTab])
+
+  // Subscribe to auth state; clear auth-gated caches on sign-out so a new
+  // sign-in never sees a previous user's contract data from the cache.
   useEffect(() => {
-    const unsubscribe = onAuthChange(setUser)
+    const unsubscribe = onAuthChange((nextUser) => {
+      if (!nextUser) {
+        // User signed out — purge contract cache and tear down contract subscriptions
+        // so the next sign-in fetches fresh data for that user.
+        contractsCacheRef.current = {}
+        Object.values(contractsSubscriptionsRef.current).forEach(unsub => unsub())
+        contractsSubscriptionsRef.current = {}
+        setAllContractDetails({})
+      }
+      setUser(nextUser)
+    })
     return () => unsubscribe()
   }, [])
 
@@ -3066,33 +3091,62 @@ function App() {
     return () => clearTimeout(timeout)
   }, [user, isUserAllowed])
 
-  // Subscribe to Firebase for real-time updates (programs)
-  useEffect(() => {
-    if (activeTab === 'events') return
-    setIsLoading(true)
-    setPrograms([]) // clear before subscribing so stale markers don't flash
+  // Helper: apply tab-level filter to cached raw programs for a given tab
+  const applyTabFilter = useCallback((rawPrograms, tab) => {
+    if (tab === 'sterling') return rawPrograms.filter(p => p.level === 'Gold')
+    if (tab === 'football') return rawPrograms.filter(p => p.level === 'Mahomes' || !p.level || p.level === '')
+    return rawPrograms // basketball, all-football: no additional filter beyond isArchived
+  }, [])
 
-    // Sterling and all-football tabs share football Firebase path
+  // Subscribe to programs once per sport; keep subscriptions alive so tab switches
+  // are instant on return visits (data served from cache, no spinner, no re-fetch).
+  useEffect(() => {
+    if (activeTab === 'events' || activeTab === 'targets') return
+
     const sportKey = (activeTab === 'sterling' || activeTab === 'all-football') ? 'football' : activeTab
+    const tab = activeTab
+
+    setLoadedProgramsTab(null) // prevent pending inbox nav from firing against stale list
+
+    // Serve from cache immediately — instant tab switch on return visit
+    if (programsCacheRef.current[sportKey]) {
+      setPrograms(applyTabFilter(programsCacheRef.current[sportKey], activeTab))
+      setIsLoading(false)
+      setLoadedProgramsTab(tab) // mark ready so inbox nav can resolve
+      return // subscription already running for this sport
+    }
+
+    // First visit: show spinner and start the subscription
+    setPrograms([])
+    setIsLoading(true)
 
     const unsubscribe = subscribeToPrograms(sportKey, (data) => {
-      let filtered = data.filter(p => !p.isArchived).map(p => ({
+      const processed = data.filter(p => !p.isArchived).map(p => ({
         ...p,
         name: p.name?.replace(/\bMt\.?\s*Zion(?:\s+Prep)?\b/gi, 'Mt. Zion Prep')
       }))
-      if (activeTab === 'sterling') {
-        filtered = filtered.filter(p => p.level === 'Gold')
-      } else if (activeTab === 'football') {
-        // Show Mahomes-tier + legacy programs with no level (pre-tier system)
-        filtered = filtered.filter(p => p.level === 'Mahomes' || !p.level || p.level === '')
+      programsCacheRef.current[sportKey] = processed
+
+      // Update programs only when this sport is currently visible
+      const curTab = activeTabRef.current
+      const curSportKey = (curTab === 'sterling' || curTab === 'all-football') ? 'football' : curTab
+      if (curSportKey === sportKey) {
+        setPrograms(applyTabFilter(processed, curTab))
+        setLoadedProgramsTab(curTab)
+        setIsLoading(false)
       }
-      // all-football: no level filter — shows every football program
-      setPrograms(filtered)
-      setIsLoading(false)
     })
 
-    return () => unsubscribe()
-  }, [activeTab])
+    programsSubscriptionsRef.current[sportKey] = unsubscribe
+    // Intentional: do NOT return unsubscribe here — keep subscription alive across tab switches
+  }, [activeTab, applyTabFilter]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Clean up all program subscriptions when the app unmounts
+  useEffect(() => {
+    return () => {
+      Object.values(programsSubscriptionsRef.current).forEach(unsub => unsub())
+    }
+  }, [])
 
   // Subscribe to events (deferred to prioritize main program load)
   useEffect(() => {
@@ -3118,17 +3172,39 @@ function App() {
     return () => clearTimeout(timeout)
   }, [])
 
-  // Subscribe to archived programs (deferred - only needed when archive modal opened)
+  // Cache archived programs by sportKey; subscribe once and keep alive
+  const archivedCacheRef = useRef({})
+  const archivedSubscriptionsRef = useRef({})
+
+  // Subscribe to archived programs once per sport (deferred 1 s; only needed for archive modal)
   useEffect(() => {
     if (activeTab === 'events' || activeTab === 'targets') return
-    // Defer archived programs by 1s
+    const archiveKey = (activeTab === 'sterling' || activeTab === 'all-football') ? 'football' : activeTab
+
+    if (archivedSubscriptionsRef.current[archiveKey]) {
+      // Already subscribed — serve from cache if available
+      if (archivedCacheRef.current[archiveKey]) setArchivedPrograms(archivedCacheRef.current[archiveKey])
+      return
+    }
+
     const timeout = setTimeout(() => {
-      const archiveKey = (activeTab === 'sterling' || activeTab === 'all-football') ? 'football' : activeTab
-      const unsubscribe = subscribeToArchivedPrograms(archiveKey, setArchivedPrograms)
-      return () => unsubscribe()
+      const unsubscribe = subscribeToArchivedPrograms(archiveKey, (data) => {
+        archivedCacheRef.current[archiveKey] = data
+        const curTab = activeTabRef.current
+        const curKey = (curTab === 'sterling' || curTab === 'all-football') ? 'football' : curTab
+        if (curKey === archiveKey) setArchivedPrograms(data)
+      })
+      archivedSubscriptionsRef.current[archiveKey] = unsubscribe
     }, 1000)
     return () => clearTimeout(timeout)
-  }, [activeTab])
+  }, [activeTab]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Clean up archived subscriptions on unmount
+  useEffect(() => {
+    return () => {
+      Object.values(archivedSubscriptionsRef.current).forEach(unsub => unsub())
+    }
+  }, [])
 
   // Subscribe to target programs
   useEffect(() => {
@@ -3160,17 +3236,65 @@ function App() {
     setPendingTargetNav(null)
   }, [targetPrograms, loadedTargetsSport, pendingTargetNav]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Open a pending inbox navigation for a program once the right tab's programs have loaded
+  useEffect(() => {
+    if (!pendingProgramNav || !loadedProgramsTab) return
+    // Wait until the list for the requested tab arrives
+    if (loadedProgramsTab !== pendingProgramNav.targetTab) return
+    const prog = programs.find(p => p.id === pendingProgramNav.programId)
+    if (prog) {
+      setSelectedProgram(prog)
+      setProgramDetailInitialTab('actions')
+      setProgramDetailFocusItemId(pendingProgramNav.actionItemId || null)
+    } else {
+      toast.error('That program no longer exists — it may have been removed.')
+    }
+    setPendingProgramNav(null)
+  }, [programs, loadedProgramsTab, pendingProgramNav]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Subscribe to all contract details for the current sport (auth-gated)
+  // Cache contract details by sportKey; subscriptions kept alive (same pattern as programs)
+  const contractsCacheRef = useRef({})
+  const contractsSubscriptionsRef = useRef({})
+
+  // Subscribe to contract details once per sport (auth-gated); serve from cache on return visits
   useEffect(() => {
     if (!isUserAllowed || activeTab === 'events' || activeTab === 'targets') {
       setAllContractDetails({})
       return
     }
-    setAllContractDetails({}) // clear before subscribing
-    const unsubscribe = subscribeToAllContractDetails(activeTab, setAllContractDetails)
-    return () => unsubscribe()
-  }, [isUserAllowed, activeTab])
+
+    // Contracts are stored under basketball | football paths (same sportKey as programs)
+    const sportKey = (activeTab === 'sterling' || activeTab === 'all-football') ? 'football' : activeTab
+
+    // Serve from cache immediately
+    if (contractsCacheRef.current[sportKey]) {
+      setAllContractDetails(contractsCacheRef.current[sportKey])
+      return
+    }
+
+    setAllContractDetails({})
+
+    const unsubscribe = subscribeToAllContractDetails(sportKey, (data) => {
+      contractsCacheRef.current[sportKey] = data
+
+      // Apply only when this sport is active
+      const curTab = activeTabRef.current
+      const curSportKey = (curTab === 'sterling' || curTab === 'all-football') ? 'football' : curTab
+      if (curSportKey === sportKey) {
+        setAllContractDetails(data)
+      }
+    })
+
+    contractsSubscriptionsRef.current[sportKey] = unsubscribe
+    // Keep subscription alive — do NOT return unsubscribe
+  }, [isUserAllowed, activeTab]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Clean up contract subscriptions on unmount
+  useEffect(() => {
+    return () => {
+      Object.values(contractsSubscriptionsRef.current).forEach(unsub => unsub())
+    }
+  }, [])
 
   // Apply dark mode to document
   useEffect(() => {
@@ -5828,11 +5952,14 @@ function App() {
               mtZionPrograms={selectedMtZionGroup}
               sport={sportKey}
               isOpen={!!selectedProgram}
-              onClose={() => { setSelectedProgram(null); setSelectedMtZionGroup(null) }}
+              onClose={() => { setSelectedProgram(null); setSelectedMtZionGroup(null); setProgramDetailInitialTab('info'); setProgramDetailFocusItemId(null) }}
               isUserAllowed={isUserAllowed}
               user={user}
-              onEdit={(p) => { setSelectedProgram(null); setSelectedMtZionGroup(null); openEditForm(p) }}
-              onDelete={(id) => { setSelectedProgram(null); setSelectedMtZionGroup(null); handleDeleteProgram(id) }}
+              onEdit={(p) => { setSelectedProgram(null); setSelectedMtZionGroup(null); setProgramDetailInitialTab('info'); setProgramDetailFocusItemId(null); openEditForm(p) }}
+              onDelete={(id) => { setSelectedProgram(null); setSelectedMtZionGroup(null); setProgramDetailInitialTab('info'); setProgramDetailFocusItemId(null); handleDeleteProgram(id) }}
+              allowedUsers={allowedUsers}
+              initialTab={programDetailInitialTab}
+              focusProgramActionItemId={programDetailFocusItemId}
             />
           </div>
         )}
@@ -6282,6 +6409,14 @@ function App() {
             // List loading or switching sport — store and open once it arrives
             setPendingTargetNav({ targetId, sport, actionItemId: actionItemId || null })
           }
+        }}
+        onNavigateToProgram={({ programId, sport: notifSport, actionItemId }) => {
+          // Switch to the right tab based on sport
+          const targetTab = notifSport === 'football' ? 'all-football'
+            : notifSport === '3ssb' ? '3ssb'
+            : 'basketball'
+          setActiveTab(targetTab)
+          setPendingProgramNav({ programId, targetTab, actionItemId: actionItemId || null })
         }}
       />
 

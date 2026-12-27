@@ -205,7 +205,45 @@ export const updateTargetActionItemStatus = async (sport, targetId, itemId, done
     _actionItems[sport][targetId][itemId].done = done
     _actionItems[sport][targetId][itemId].completedAt = done ? Date.now() : null
   }
-  _notifyActionSubs(sport, targetId)
+}
+
+// Program Action Items (mirror of target action items for programs in DetailPanel)
+let _programActionItems = {}
+let _programActionItemSubs = {}
+const _notifyProgramActionSubs = (sport, programId) => {
+  const key = `${sport}/${programId}`
+  const items = Object.values(_programActionItems[sport]?.[programId] || {})
+  ;(_programActionItemSubs[key] || []).forEach(cb => cb(items))
+}
+
+export const addProgramActionItem = async (sport, programId, itemData) => {
+  const id = `pitem${++_idCounter}`
+  if (!_programActionItems[sport]) _programActionItems[sport] = {}
+  if (!_programActionItems[sport][programId]) _programActionItems[sport][programId] = {}
+  _programActionItems[sport][programId][id] = { ...itemData, id }
+  _notifyProgramActionSubs(sport, programId)
+  return id
+}
+
+export const subscribeToProgramActionItems = (sport, programId, callback) => {
+  const key = `${sport}/${programId}`
+  if (!_programActionItemSubs[key]) _programActionItemSubs[key] = []
+  _programActionItemSubs[key].push(callback)
+  const items = (_programActionItems[sport]?.[programId]) || {}
+  callback(Object.values(items))
+  return () => { _programActionItemSubs[key] = _programActionItemSubs[key].filter(c => c !== callback) }
+}
+
+export const deleteProgramActionItem = async (sport, programId, itemId) => {
+  delete _programActionItems[sport]?.[programId]?.[itemId]
+  _notifyProgramActionSubs(sport, programId)
+}
+
+export const updateProgramActionItemStatus = async (sport, programId, itemId, done) => {
+  if (_programActionItems[sport]?.[programId]?.[itemId]) {
+    _programActionItems[sport][programId][itemId].done = done
+    _programActionItems[sport][programId][itemId].completedAt = done ? Date.now() : null
+  }
 }
 
 // ── Notifications ─────────────────────────────────────────────────────────────
@@ -237,11 +275,6 @@ export const markAllNotificationsRead = async (email, notifIds) => {
   const key = email.replace(/\./g, ',')
   notifIds.forEach(id => { if (_notifications[key]?.[id]) _notifications[key][id].read = true })
   _notifyNotifSubs(email)
-}
-
-export const updateTargetActionItem = async (sport, targetId, itemId, updates) => {
-  const items = _actionItems[sport]?.[targetId] || {}
-  if (items[itemId]) Object.assign(items[itemId], updates)
 }
 
 // ── Backup ────────────────────────────────────────────────────────────────────
@@ -279,3 +312,8 @@ export const getBasketballTierMigrationPreview = async () => ({
 })
 
 export const executeBasketballTierMigration = async (assignments) => Object.keys(assignments).length
+
+export const updateTargetActionItem = async (sport, targetId, itemId, updates) => {
+  const items = _actionItems[sport]?.[targetId] || {}
+  if (items[itemId]) Object.assign(items[itemId], updates)
+}

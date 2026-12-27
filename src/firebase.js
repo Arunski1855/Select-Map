@@ -829,6 +829,37 @@ export const updateTargetActionItemStatus = async (sport, targetId, itemId, done
   await update(itemRef, { done, completedAt: done ? Date.now() : null })
 }
 
+// Program Action Items — stored under targetActionItems/program-{sport}/ to reuse existing rules
+export const addProgramActionItem = async (sport, programId, itemData) => {
+  const itemsRef = ref(database, `targetActionItems/program-${sport}/${programId}`)
+  const newRef = push(itemsRef)
+  await set(newRef, { ...itemData, id: newRef.key })
+  return newRef.key
+}
+
+export const subscribeToProgramActionItems = (sport, programId, callback, onError) => {
+  const itemsRef = ref(database, `targetActionItems/program-${sport}/${programId}`)
+  return onValue(itemsRef, (snapshot) => {
+    const data = snapshot.val()
+    const items = data ? Object.values(data).sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0)) : []
+    callback(items)
+  }, (error) => {
+    logger.error('Firebase program action items error:', error)
+    callback([])
+    if (onError) onError(error)
+  })
+}
+
+export const deleteProgramActionItem = async (sport, programId, itemId) => {
+  const itemRef = ref(database, `targetActionItems/program-${sport}/${programId}/${itemId}`)
+  await remove(itemRef)
+}
+
+export const updateProgramActionItemStatus = async (sport, programId, itemId, done) => {
+  const itemRef = ref(database, `targetActionItems/program-${sport}/${programId}/${itemId}`)
+  await update(itemRef, { done, completedAt: done ? Date.now() : null })
+}
+
 export const updateTargetActionItem = async (sport, targetId, itemId, updates) => {
   const itemRef = ref(database, `targetActionItems/${sport}/${targetId}/${itemId}`)
   await update(itemRef, updates)

@@ -127,7 +127,7 @@ function buildEmail({ fromUser, actionText, targetName, dueDate, sport, hasAttac
 </html>`
 }
 
-function buildPlainText({ fromUser, actionText, targetName, dueDate, sport, hasAttachment }) {
+function buildPlainText({ fromUser, actionText, targetName, dueDate, sport }) {
   const fromName = fromUser.split('@')[0]
   const sportLabel = (sport || 'basketball').toUpperCase()
   let text = `ADI SEL3CT ${sportLabel}\n`
@@ -136,7 +136,6 @@ function buildPlainText({ fromUser, actionText, targetName, dueDate, sport, hasA
   if (targetName) text += ` · ${targetName}`
   text += `\n\n${actionText}`
   if (dueDate) text += `\n\nDue: ${dueDate}`
-  if (hasAttachment) text += `\n\n[File attached — open Select Map to view]`
   text += `\n\nOpen the map: https://adisel3ct.com\n`
   text += `\nSent by ${fromUser}`
   return text
@@ -216,7 +215,7 @@ export default async function handler(req, res) {
       to: toEmail,
       subject: `${callerEmail.split('@')[0]} tagged you on an action item${targetName ? ` · ${targetName}` : ''}`,
       html: buildEmail({ fromUser: callerEmail, actionText, targetName, dueDate, sport, hasAttachment }),
-      text: buildPlainText({ fromUser: callerEmail, actionText, targetName, dueDate, sport, hasAttachment }),
+      text: buildPlainText({ fromUser: callerEmail, actionText, targetName, dueDate, sport }),
     })
 
     if (error) {

@@ -5,6 +5,10 @@ import {
   subscribeToTargetActionItems,
   deleteTargetActionItem,
   updateTargetActionItemStatus,
+  addProgramActionItem,
+  subscribeToProgramActionItems,
+  deleteProgramActionItem,
+  updateProgramActionItemStatus,
   updateTargetActionItem,
   addUserNotification,
 } from '../firebase'
@@ -25,20 +29,22 @@ function validateAttachmentFile(file) {
 }
 
 /**
- * Shared Actions tab used in both TargetDetailPanel (direct Firebase write)
- * and AddTargetForm (pending-buffer mode when targetId is null).
+ * Shared Actions tab used in TargetDetailPanel, AddTargetForm, and DetailPanel.
  *
  * Props:
  *   targetId        – Firebase id of the target; null when target not yet saved
- *   sport           – 'basketball' | 'football'
- *   targetName      – display name of the target (from formData or target.name)
+ *   programId       – Firebase id of the program (mutually exclusive with targetId)
+ *   sport           – 'basketball' | 'football' | '3ssb'
+ *   targetName      – display name (target or program)
  *   user            – Firebase Auth user object
  *   allowedUsers    – string[] of allowed email addresses
  *   isUserAllowed   – boolean
  *   pendingItems    – controlled pending buffer from parent (add mode only)
  *   onPendingChange – callback(newItems[]) called when pending buffer changes
  */
-function ActionsTab({ targetId, sport, targetName, user, allowedUsers, isUserAllowed, pendingItems = [], onPendingChange, scrollToItemId }) {
+function ActionsTab({ targetId, programId, sport, targetName, user, allowedUsers, isUserAllowed, pendingItems = [], onPendingChange, scrollToItemId }) {
+  const isProg = !!programId
+  const entityId = programId || targetId
   const [actionItems, setActionItems] = useState([])
   const [subscribeError, setSubscribeError] = useState(null)
   const itemRefs = useRef({})
@@ -55,15 +61,19 @@ function ActionsTab({ targetId, sport, targetName, user, allowedUsers, isUserAll
   const [notifWarning, setNotifWarning] = useState(null)
   const fileInputRef = useRef(null)
 
-  // Subscribe to Firebase when editing an existing target
+  // Subscribe to Firebase when editing an existing target or program
   useEffect(() => {
-    if (!targetId || !sport) return
+    if (!entityId || !sport) return
     setSubscribeError(null)
-    const unsub = subscribeToTargetActionItems(sport, targetId, setActionItems, () => {
-      setSubscribeError('Unable to load action items. Check your access or connection.')
-    })
+    const unsub = isProg
+      ? subscribeToProgramActionItems(sport, programId, setActionItems, () => {
+          setSubscribeError('Unable to load action items. Check your access or connection.')
+        })
+      : subscribeToTargetActionItems(sport, targetId, setActionItems, () => {
+          setSubscribeError('Unable to load action items. Check your access or connection.')
+        })
     return () => unsub()
-  }, [targetId, sport])
+  }, [entityId, sport]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Scroll to a specific action item when navigating from inbox
   useEffect(() => {
@@ -110,14 +120,14 @@ function ActionsTab({ targetId, sport, targetName, user, allowedUsers, isUserAll
     setAttachmentFiles(prev => prev.filter(f => f !== file))
   }
 
-  const sendNotificationsForItem = async (itemId, savedTargetId, text, savedTargetName, dueDate, hasAttachment) => {
+  const sendNotificationsForItem = async (itemId, savedEntityId, text, savedTargetName, dueDate, hasAttachment) => {
     let failed = 0
     const token = await user.getIdToken().catch(() => null)
     for (const email of taggedUsers) {
       addUserNotification(email, {
         type: 'action_item',
         message: `${user.email} tagged you on an action item for ${savedTargetName}: "${text}"`,
-        targetId: savedTargetId,
+        ...(isProg ? { programId: savedEntityId } : { targetId: savedEntityId }),
         actionItemId: itemId,
         sport,
         targetName: savedTargetName,
@@ -167,9 +177,10 @@ function ActionsTab({ targetId, sport, targetName, user, allowedUsers, isUserAll
     const due = newActionDue
     const files = [...attachmentFiles]
     try {
-      if (targetId) {
-        // Edit mode: write directly to Firebase, then upload files
-        const itemId = await addTargetActionItem(sport, targetId, {
+      if (entityId) {
+        // Edit/program mode: write directly to Firebase
+        const addFn = isProg ? addProgramActionItem : addTargetActionItem
+        const itemId = await addFn(sport, entityId, {
           text,
           author: user.email,
           taggedUsers,
@@ -178,19 +189,19 @@ function ActionsTab({ targetId, sport, targetName, user, allowedUsers, isUserAll
           timestamp: Date.now(),
           targetName
         })
-        // Upload attachments and patch the item
+        // Upload attachments and patch the item (targets only)
         let attachments = []
-        if (files.length > 0) {
-          attachments = await uploadAttachmentsForItem(sport, targetId, itemId, files)
+        if (!isProg && files.length > 0) {
+          attachments = await uploadAttachmentsForItem(sport, entityId, itemId, files)
           if (attachments.length > 0) {
-            await updateTargetActionItem(sport, targetId, itemId, { attachments })
+            await updateTargetActionItem(sport, entityId, itemId, { attachments })
           } else {
             setNotifWarning('Action saved. File attachment failed — Blob storage may not be configured.')
           }
         }
         resetForm()
         if (taggedUsers.length > 0) {
-          sendNotificationsForItem(itemId, targetId, text, targetName, due, attachments.length > 0)
+          sendNotificationsForItem(itemId, entityId, text, targetName, due, attachments.length > 0)
         }
       } else {
         // Add mode: buffer in parent state; store File objects for later upload
@@ -274,26 +285,31 @@ function ActionsTab({ targetId, sport, targetName, user, allowedUsers, isUserAll
   }
 
   const handleToggleDone = async (item) => {
-    if (!targetId) return
-    try { await updateTargetActionItemStatus(sport, targetId, item.id, !item.done) }
+    if (!entityId) return // pending items can't be toggled yet
+    const updateFn = isProg ? updateProgramActionItemStatus : updateTargetActionItemStatus
+    try { await updateFn(sport, entityId, item.id, !item.done) }
     catch (err) { console.error(err) }
   }
 
   const handleDelete = async (item) => {
-    if (targetId) {
+    if (entityId) {
       if (!window.confirm('Delete this action item?')) return
       try {
-        const idToken = await user.getIdToken().catch(() => null)
-        for (const att of (item.attachments || [])) {
-          if (att.pathname && idToken) {
-            fetch('/api/delete-attachment', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` },
-              body: JSON.stringify({ pathname: att.pathname }),
-            }).catch(() => {})
+        // Delete any attachments first (targets only, via Vercel Blob API)
+        if (!isProg) {
+          const idToken = await user.getIdToken().catch(() => null)
+          for (const att of (item.attachments || [])) {
+            if (att.pathname && idToken) {
+              fetch('/api/delete-attachment', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` },
+                body: JSON.stringify({ pathname: att.pathname }),
+              }).catch(() => {})
+            }
           }
         }
-        await deleteTargetActionItem(sport, targetId, item.id)
+        const deleteFn = isProg ? deleteProgramActionItem : deleteTargetActionItem
+        await deleteFn(sport, entityId, item.id)
       }
       catch (err) { console.error(err) }
     } else {
@@ -323,12 +339,12 @@ function ActionsTab({ targetId, sport, targetName, user, allowedUsers, isUserAll
     return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
   }
 
-  // Combine Firebase items (edit mode) or pending items from parent (add mode)
-  const displayItems = targetId ? actionItems : pendingItems
+  // Combine Firebase items (edit/program mode) or pending items from parent (add mode)
+  const displayItems = entityId ? actionItems : pendingItems
 
   return (
     <div className="tdp-tab-pane">
-      {!targetId && (
+      {!entityId && (
         <div className="actions-new-target-notice">
           <span>Actions below will be saved when you save the target.</span>
         </div>
@@ -473,7 +489,7 @@ function ActionsTab({ targetId, sport, targetName, user, allowedUsers, isUserAll
                     disabled={actionLoading || !newActionText.trim()}
                     style={{ margin: 0, width: 'auto', padding: '7px 16px' }}
                   >
-                    {actionLoading ? 'Saving...' : targetId ? 'Save + Notify →' : 'Add →'}
+                    {actionLoading ? 'Saving...' : entityId ? 'Save + Notify →' : 'Add →'}
                   </button>
                 </div>
               </div>
@@ -518,7 +534,7 @@ function ActionsTab({ targetId, sport, targetName, user, allowedUsers, isUserAll
                 </div>
                 <div className="tdp-action-body">
                   <div className="tdp-action-item-top">
-                    {isUserAllowed && targetId && (
+                    {isUserAllowed && entityId && (
                       <button
                         type="button"
                         className={`tdp-action-check ${item.done ? 'checked' : ''}`}

@@ -21,6 +21,8 @@ import {
   updateProgramHistoricals
 } from '../firebase'
 import ProgramCard from './ProgramCard'
+import ActionsTab from './ActionsTab'
+import './TargetDetailPanel.css'
 import { REGIONS, LEVEL_COLORS } from '../constants'
 
 // Error boundary to prevent white-screen crashes
@@ -105,8 +107,8 @@ function formatPhone(phone) {
   return phone
 }
 
-function DetailPanel({ program: initialProgram, mtZionPrograms, sport, isOpen, onClose, isUserAllowed, user, onEdit, onDelete }) {
-  const [activeDetailTab, setActiveDetailTab] = useState('info')
+function DetailPanel({ program: initialProgram, mtZionPrograms, sport, isOpen, onClose, isUserAllowed, user, onEdit, onDelete, allowedUsers, initialTab, focusProgramActionItemId }) {
+  const [activeDetailTab, setActiveDetailTab] = useState(initialTab || 'info')
   const [notes, setNotes] = useState([])
   const [schedule, setSchedule] = useState([])
   const [newNote, setNewNote] = useState('')
@@ -194,7 +196,7 @@ function DetailPanel({ program: initialProgram, mtZionPrograms, sport, isOpen, o
   }, [program?.id, sport, isUserAllowed])
 
   useEffect(() => {
-    setActiveDetailTab('info')
+    setActiveDetailTab(initialTab || 'info')
     setSheetHeight(null)
     setNotes([])
     setSchedule([])
@@ -203,7 +205,7 @@ function DetailPanel({ program: initialProgram, mtZionPrograms, sport, isOpen, o
     setLinkedEvents([])
     setIsEditingContract(false)
     setContractForm({ term: '', travelStipend: '', productAllotment: '', productCoverage: '', incentiveStructure: '', contractExpiring2027: false })
-  }, [program?.id])
+  }, [program?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!isOpen) setSheetHeight(null)
@@ -700,8 +702,8 @@ function DetailPanel({ program: initialProgram, mtZionPrograms, sport, isOpen, o
   } : {}
 
   const tabs = isUserAllowed
-    ? ['info', 'vitals', 'intel', 'contract']
-    : ['info', 'vitals', 'intel']
+    ? ['info', 'vitals', 'intel', 'contract', 'actions']
+    : ['info', 'vitals', 'intel', 'actions']
 
   return (
     <div
@@ -778,7 +780,7 @@ function DetailPanel({ program: initialProgram, mtZionPrograms, sport, isOpen, o
             className={`detail-tab ${activeDetailTab === tab ? 'active' : ''}`}
             onClick={() => setActiveDetailTab(tab)}
           >
-            {tab === 'info' ? 'Details' : tab === 'vitals' ? 'Vitals' : tab === 'intel' ? 'Intel' : 'Contract'}
+            {tab === 'info' ? 'Details' : tab === 'vitals' ? 'Vitals' : tab === 'intel' ? 'Intel' : tab === 'contract' ? 'Contract' : 'Actions'}
           </button>
         ))}
       </div>
@@ -1517,6 +1519,18 @@ function DetailPanel({ program: initialProgram, mtZionPrograms, sport, isOpen, o
               </div>
             )}
           </div>
+        )}
+
+        {activeDetailTab === 'actions' && (
+          <ActionsTab
+            programId={program.id}
+            sport={sport}
+            targetName={program.name}
+            user={user}
+            allowedUsers={allowedUsers}
+            isUserAllowed={isUserAllowed}
+            scrollToItemId={focusProgramActionItemId}
+          />
         )}
       </div>
 
