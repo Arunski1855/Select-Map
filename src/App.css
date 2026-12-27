@@ -13951,6 +13951,9 @@ textarea {
 .cs-clear-filters:hover { color: #fff; border-color: rgba(255,255,255,0.5); }
 
 /* ── Mobile command strip: tabs on own scrollable row ── */
+/* On desktop, row2 is transparent — search+actions stay as direct strip children */
+.cs-row2 { display: contents; }
+
 @media (max-width: 768px) {
   .command-strip {
     flex-wrap: wrap;
