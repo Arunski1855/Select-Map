@@ -3,6 +3,10 @@ node_modules/
 
 # Build output
 dist/
+dist-pr49/
+
+# Screenshot test output
+screenshots-brand/
 
 # IDE
 .vscode/

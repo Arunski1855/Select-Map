@@ -61,11 +61,11 @@ const sanitizeEmailForKey = (email) => {
   return email.toLowerCase().replace(/\./g, ',')
 }
 
-// Sync allowedEmailLookup table for security rules validation
+// Sync allowedEmailLookup table for security rules validation.
+// Uses update() so concurrent sign-ins never briefly empty the table.
 const syncAllowedEmailLookup = async (emails) => {
   const lookupRef = ref(database, 'allowedEmailLookup')
 
-  // Build lookup object with sanitized email keys
   const lookupData = {}
   emails.forEach(email => {
     const key = sanitizeEmailForKey(email)
@@ -76,9 +76,8 @@ const syncAllowedEmailLookup = async (emails) => {
   })
 
   try {
-    await set(lookupRef, lookupData)
+    await update(lookupRef, lookupData)
   } catch (error) {
-    // Silently fail if user doesn't have permission yet
     logger.log('Email lookup sync pending authentication')
   }
 }
@@ -236,23 +235,26 @@ export const removeAllowedUser = async (email) => {
   const normalizedEmail = email.toLowerCase()
   const allowedRef = ref(database, 'allowedUsers')
 
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     onValue(allowedRef, async (snapshot) => {
-      const data = snapshot.val()
-      if (data) {
-        Object.entries(data).forEach(([key, value]) => {
-          if (value.email.toLowerCase() === normalizedEmail) {
-            remove(ref(database, `allowedUsers/${key}`))
-          }
-        })
+      try {
+        const data = snapshot.val()
+        if (data) {
+          const removes = Object.entries(data)
+            .filter(([, value]) => value.email.toLowerCase() === normalizedEmail)
+            .map(([key]) => remove(ref(database, `allowedUsers/${key}`)))
+          await Promise.all(removes)
+        }
+
+        const lookupRef = ref(database, `allowedEmailLookup/${sanitizeEmailForKey(normalizedEmail)}`)
+        await remove(lookupRef)
+
+        resolve()
+      } catch (err) {
+        logger.error('removeAllowedUser error:', err)
+        reject(err)
       }
-
-      // Also remove from lookup table
-      const lookupRef = ref(database, `allowedEmailLookup/${sanitizeEmailForKey(normalizedEmail)}`)
-      await remove(lookupRef)
-
-      resolve()
-    }, { onlyOnce: true })
+    }, { onlyOnce: true }, reject)
   })
 }
 
