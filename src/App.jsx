@@ -488,6 +488,11 @@ function AdminPanel({ isOpen, onClose, allowedUsers }) {
   const [migrationAssignments, setMigrationAssignments] = useState({})
   const [migrationDoneCount, setMigrationDoneCount] = useState(0)
   const [migrationError, setMigrationError] = useState('')
+  const [ssbImportState, setSsbImportState] = useState('idle') // idle | loading | preview | confirming | done | error
+  const [ssbImportToAdd, setSsbImportToAdd] = useState([])
+  const [ssbImportExisting, setSsbImportExisting] = useState([])
+  const [ssbImportDoneCount, setSsbImportDoneCount] = useState(0)
+  const [ssbImportError, setSsbImportError] = useState('')
 
   const handleMigrationPreview = async () => {
     setMigrationState('loading')
@@ -527,6 +532,42 @@ function AdminPanel({ isOpen, onClose, allowedUsers }) {
     setMigrationRecords([])
     setMigrationAssignments({})
     setMigrationError('')
+  }
+
+  const handleSsbImportPreview = async () => {
+    setSsbImportState('loading')
+    setSsbImportError('')
+    try {
+      const { get3SSBImportPreview } = await import('./firebase')
+      const { toAdd, existing } = await get3SSBImportPreview()
+      setSsbImportToAdd(toAdd)
+      setSsbImportExisting(existing)
+      setSsbImportState('preview')
+    } catch (err) {
+      setSsbImportError('Failed to load preview: ' + err.message)
+      setSsbImportState('error')
+    }
+  }
+
+  const handleSsbImportConfirm = async () => {
+    setSsbImportState('confirming')
+    try {
+      const { execute3SSBImport } = await import('./firebase')
+      const count = await execute3SSBImport(ssbImportToAdd)
+      setSsbImportDoneCount(count)
+      setSsbImportState('done')
+      toast.success(`Added ${count} 3SSB team${count !== 1 ? 's' : ''}.`)
+    } catch (err) {
+      setSsbImportError('Import failed: ' + err.message)
+      setSsbImportState('error')
+    }
+  }
+
+  const handleSsbImportReset = () => {
+    setSsbImportState('idle')
+    setSsbImportToAdd([])
+    setSsbImportExisting([])
+    setSsbImportError('')
   }
 
   const handleAddUser = async (e) => {
@@ -721,6 +762,85 @@ function AdminPanel({ isOpen, onClose, allowedUsers }) {
             <div className="migration-error">
               <p>{migrationError}</p>
               <button className="migration-cancel-btn" onClick={handleMigrationReset}>Retry</button>
+            </div>
+          )}
+        </div>
+
+        <div className="admin-migration-section">
+          <h3>Import 3SSB Teams</h3>
+          <p className="admin-description">
+            Adds all 76 teams from adidas3ssb.com (41 boys, 35 girls) to the 3SSB tab. Skips any team already in Firebase. Logos are linked from adidas3ssb.com — nothing is copied.
+          </p>
+
+          {ssbImportState === 'idle' && (
+            <button className="migration-preview-btn" onClick={handleSsbImportPreview}>
+              Preview Teams
+            </button>
+          )}
+
+          {ssbImportState === 'loading' && (
+            <p className="migration-status">Loading…</p>
+          )}
+
+          {(ssbImportState === 'preview' || ssbImportState === 'confirming') && (
+            <div className="migration-preview">
+              {ssbImportToAdd.length === 0 ? (
+                <p className="migration-status">All 76 teams already in Firebase.</p>
+              ) : (
+                <>
+                  <p className="migration-count">
+                    {ssbImportToAdd.length} team{ssbImportToAdd.length !== 1 ? 's' : ''} to add
+                    {ssbImportExisting.length > 0 && <span className="migration-archived-note"> · {ssbImportExisting.length} already exist</span>}
+                  </p>
+                  <table className="migration-table">
+                    <thead>
+                      <tr>
+                        <th>Logo</th>
+                        <th>Team</th>
+                        <th>Gender</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {ssbImportToAdd.map((t, i) => (
+                        <tr key={i}>
+                          <td><img src={t.logo} alt="" style={{ height: 32, width: 32, objectFit: 'contain' }} /></td>
+                          <td className="migration-name">{t.name}</td>
+                          <td className="migration-gender">{t.gender}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </>
+              )}
+
+              <div className="migration-actions">
+                {ssbImportToAdd.length > 0 && (
+                  <button
+                    className="migration-confirm-btn"
+                    onClick={handleSsbImportConfirm}
+                    disabled={ssbImportState === 'confirming'}
+                  >
+                    {ssbImportState === 'confirming' ? 'Adding…' : `Add ${ssbImportToAdd.length} Team${ssbImportToAdd.length !== 1 ? 's' : ''}`}
+                  </button>
+                )}
+                <button className="migration-cancel-btn" onClick={handleSsbImportReset}>
+                  {ssbImportToAdd.length === 0 ? 'Dismiss' : 'Cancel'}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {ssbImportState === 'done' && (
+            <div className="migration-done">
+              <p>✓ Added {ssbImportDoneCount} team{ssbImportDoneCount !== 1 ? 's' : ''} to the 3SSB tab.</p>
+              <button className="migration-cancel-btn" onClick={handleSsbImportReset}>Dismiss</button>
+            </div>
+          )}
+
+          {ssbImportState === 'error' && (
+            <div className="migration-error">
+              <p>{ssbImportError}</p>
+              <button className="migration-cancel-btn" onClick={handleSsbImportReset}>Retry</button>
             </div>
           )}
         </div>

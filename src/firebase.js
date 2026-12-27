@@ -1,5 +1,5 @@
 import { initializeApp } from 'firebase/app'
-import { getDatabase, ref, push, onValue, remove, set, update } from 'firebase/database'
+import { getDatabase, ref, push, onValue, remove, set, update, get } from 'firebase/database'
 import {
   getAuth,
   signInWithEmailAndPassword,
@@ -999,6 +999,50 @@ export const executeBasketballTierMigration = async (assignments) => {
   if (Object.keys(updates).length > 0) {
     const dbRef = ref(database)
     await update(dbRef, updates)
+  }
+  return Object.keys(updates).length
+}
+
+// ── 3SSB Team Import ──────────────────────────────────────────────────────────
+
+// Returns { toAdd: [{name, gender, logo}], existing: [{name, gender}] }
+// Compares SSB3_TEAMS against programs/3ssb in Firebase (match: name + gender, case-insensitive).
+export const get3SSBImportPreview = async () => {
+  const { SSB3_TEAMS } = await import('./data/ssb3Teams')
+  const snap = await get(ref(database, 'programs/3ssb'))
+  const existing = snap.exists()
+    ? Object.values(snap.val()).map(p => ({ name: (p.name || '').toLowerCase(), gender: (p.gender || '').toLowerCase() }))
+    : []
+
+  const toAdd = []
+  const alreadyExist = []
+  for (const team of SSB3_TEAMS) {
+    const dup = existing.find(e => e.name === team.name.toLowerCase() && e.gender === team.gender.toLowerCase())
+    if (dup) {
+      alreadyExist.push(team)
+    } else {
+      toAdd.push(team)
+    }
+  }
+  return { toAdd, existing: alreadyExist }
+}
+
+// Writes toAdd entries to programs/3ssb. Each gets a push-key id.
+export const execute3SSBImport = async (teams) => {
+  const programsRef = ref(database, 'programs/3ssb')
+  const updates = {}
+  for (const team of teams) {
+    const newRef = push(programsRef)
+    updates[`programs/3ssb/${newRef.key}`] = {
+      id: newRef.key,
+      name: team.name,
+      gender: team.gender,
+      logo: team.logo,
+      sport: '3ssb',
+    }
+  }
+  if (Object.keys(updates).length > 0) {
+    await update(ref(database), updates)
   }
   return Object.keys(updates).length
 }
