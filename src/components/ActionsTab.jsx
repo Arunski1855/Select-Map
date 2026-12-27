@@ -87,6 +87,18 @@ function ActionsTab({ targetId, sport, targetName, user, allowedUsers, isUserAll
             sport
           })
         }).then(r => { if (!r.ok) failed++ }).catch(() => { failed++ })
+        // Push notification (best-effort, doesn't count toward failed)
+        fetch('/api/send-push', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+          body: JSON.stringify({
+            toEmail: email,
+            fromUser: user.email,
+            actionText: text,
+            targetName: savedTargetName,
+            sport
+          })
+        }).catch(() => {})
       } else {
         failed++
       }

@@ -54,6 +54,7 @@ import DetailPanel from './components/DetailPanel'
 import TargetDetailPanel from './components/TargetDetailPanel'
 import BackupPanel from './components/BackupPanel'
 import InboxDrawer from './components/InboxDrawer'
+import PushAlertSetup from './components/PushAlertSetup'
 import ToastContainer from './components/ToastContainer'
 import { useToast } from './hooks/useToast'
 import { initAutoBackup, isBackupNeeded } from './utils/autoBackup'
@@ -2580,6 +2581,7 @@ function App() {
   const [isAdminPanelOpen, setIsAdminPanelOpen] = useState(false)
   const [isBackupPanelOpen, setIsBackupPanelOpen] = useState(false)
   const [isInboxOpen, setIsInboxOpen] = useState(false)
+  const [isPushSetupOpen, setIsPushSetupOpen] = useState(false)
   const [userNotifications, setUserNotifications] = useState([])
   const [backupReminder, setBackupReminder] = useState(null)
   const [selectedProgram, setSelectedProgram] = useState(null)
@@ -3730,12 +3732,17 @@ function App() {
           </button>
 
           {user && (
-            <button className="inbox-bell-btn" onClick={() => setIsInboxOpen(o => !o)} title="Inbox">
-              🔔
-              {userNotifications.filter(n => !n.read).length > 0 && (
-                <span className="inbox-bell-count">{userNotifications.filter(n => !n.read).length}</span>
-              )}
-            </button>
+            <>
+              <button className="inbox-bell-btn push-alert-btn" onClick={() => setIsPushSetupOpen(true)} title="Phone Alerts">
+                📲
+              </button>
+              <button className="inbox-bell-btn" onClick={() => setIsInboxOpen(o => !o)} title="Inbox">
+                🔔
+                {userNotifications.filter(n => !n.read).length > 0 && (
+                  <span className="inbox-bell-count">{userNotifications.filter(n => !n.read).length}</span>
+                )}
+              </button>
+            </>
           )}
 
           {user ? (
@@ -5466,6 +5473,10 @@ function App() {
         onClose={() => setIsInboxOpen(false)}
         user={user}
       />
+
+      {isPushSetupOpen && user && (
+        <PushAlertSetup user={user} onClose={() => setIsPushSetupOpen(false)} />
+      )}
 
       <AddEventForm
         isOpen={isEventFormOpen}

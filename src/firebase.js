@@ -847,4 +847,11 @@ export const markAllNotificationsRead = async (email, notifIds) => {
   await update(dbRef, updates)
 }
 
+// Push Subscriptions (Web Push)
+export const savePushSubscriptionToFirebase = async (email, subscription) => {
+  const key = sanitizeEmailForKey(email)
+  const subRef = ref(database, `pushSubscriptions/${key}`)
+  await set(subRef, { subscription, updatedAt: Date.now() })
+}
+
 export { database, auth, sanitizeEmailForKey }
