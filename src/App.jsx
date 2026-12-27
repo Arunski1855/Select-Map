@@ -2920,6 +2920,7 @@ function App() {
   useEffect(() => {
     if (activeTab === 'events') return
     setIsLoading(true)
+    setPrograms([]) // clear before subscribing so stale markers don't flash
 
     // Sterling and all-football tabs share football Firebase path
     const sportKey = (activeTab === 'sterling' || activeTab === 'all-football') ? 'football' : activeTab
@@ -3016,6 +3017,7 @@ function App() {
       setAllContractDetails({})
       return
     }
+    setAllContractDetails({}) // clear before subscribing
     const unsubscribe = subscribeToAllContractDetails(activeTab, setAllContractDetails)
     return () => unsubscribe()
   }, [isUserAllowed, activeTab])
@@ -3032,7 +3034,7 @@ function App() {
     localStorage.setItem('compactMode', compactMode)
   }, [compactMode])
 
-  // Reset filters and clear program data when switching tabs
+  // Reset filters when switching tabs (programs cleared in subscribe effect above)
   useEffect(() => {
     setSearchQuery('')
     setSelectedRegion('all')
@@ -3042,8 +3044,6 @@ function App() {
     setSortBy('name')
     setSelectedProgram(null)
     setSelectedMtZionGroup(null)
-    // Clear stale programs immediately so the previous tab's markers don't flash
-    setPrograms([])
   }, [activeTab])
 
   // Check if any Mt Zion programs exist (to show team type filter)

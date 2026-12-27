@@ -13,7 +13,8 @@
     "format": "prettier --write src/",
     "format:check": "prettier --check src/",
     "check-features": "node scripts/check-features.js",
-    "check-mobile": "node scripts/check-mobile-reachability.js"
+    "check-mobile": "node scripts/check-mobile-reachability.js",
+    "test-tab-switch": "node scripts/test-tab-switch.js"
   },
   "dependencies": {
     "@sentry/react": "^10.0.0",

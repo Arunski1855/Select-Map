@@ -26,6 +26,9 @@ jobs:
       - name: Check required features and tabs
         run: npm run check-features
 
+      - name: Test tab-switch program counts
+        run: npm run test-tab-switch
+
       - name: Build
         run: npm run build
         env:
