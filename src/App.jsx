@@ -5764,6 +5764,38 @@ function App() {
                   </svg>
                 </button>
               </div>
+              {/* Theme toggle + Admin row at the top of sheet */}
+              <div className="mobile-nav-sheet-toprow">
+                <button
+                  className={`mobile-nav-sheet-toggle${darkMode ? ' active' : ''}`}
+                  onClick={() => setDarkMode(!darkMode)}
+                >
+                  {darkMode ? (
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                      <circle cx="12" cy="12" r="5"/>
+                      <line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/>
+                      <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
+                      <line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/>
+                    </svg>
+                  ) : (
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                      <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+                    </svg>
+                  )}
+                  <span>{darkMode ? 'Light Mode' : 'Dark Mode'}</span>
+                </button>
+                {isUserAllowed && (
+                  <button
+                    className="mobile-nav-sheet-toggle"
+                    onClick={() => { setIsAdminPanelOpen(true); setMobileNavExpanded(false) }}
+                  >
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                      <circle cx="12" cy="8" r="4"/><path d="M6 20v-2a6 6 0 0 1 12 0v2"/>
+                    </svg>
+                    <span>Admin</span>
+                  </button>
+                )}
+              </div>
               <div className="mobile-nav-sheet-items">
                 <button className="mobile-nav-sheet-item" onClick={() => { setIsAnalyticsOpen(true); setMobileNavExpanded(false) }}>
                   <span className="mobile-nav-sheet-icon">
@@ -5882,6 +5914,14 @@ function App() {
                   <span>Compact Mode {compactMode ? 'On' : 'Off'}</span>
                 </button>
               </div>
+              {/* Sign Out — small, tucked at bottom right */}
+              {user && (
+                <div className="mobile-nav-sheet-signout-row">
+                  <button className="mobile-nav-sheet-signout-btn" onClick={() => { logOut(); setMobileNavExpanded(false) }}>
+                    Sign Out
+                  </button>
+                </div>
+              )}
             </div>
           </>
         )}
@@ -5909,30 +5949,36 @@ function App() {
               <line x1="5" y1="12" x2="19" y2="12"/>
             </svg>
           </button>
-          <button
-            className={`mobile-nav-btn${darkMode ? ' active' : ''}`}
-            onClick={() => setDarkMode(!darkMode)}
-            title="Theme"
-          >
-            {darkMode ? (
+          {user ? (
+            <button
+              className={`mobile-nav-btn mobile-nav-btn--inbox${isInboxOpen ? ' active' : ''}`}
+              onClick={() => setIsInboxOpen(o => !o)}
+              title="Inbox"
+              style={{ position: 'relative' }}
+            >
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <circle cx="12" cy="12" r="5"/>
-                <line x1="12" y1="1" x2="12" y2="3"/>
-                <line x1="12" y1="21" x2="12" y2="23"/>
-                <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/>
-                <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
-                <line x1="1" y1="12" x2="3" y2="12"/>
-                <line x1="21" y1="12" x2="23" y2="12"/>
-                <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/>
-                <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
+                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+                <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
               </svg>
-            ) : (
+              {userNotifications.filter(n => !n.read).length > 0 && (
+                <span className="mobile-nav-badge">{userNotifications.filter(n => !n.read).length}</span>
+              )}
+              <span>Inbox</span>
+            </button>
+          ) : (
+            <button
+              className="mobile-nav-btn"
+              onClick={() => setIsAuthModalOpen(true)}
+              title="Sign In"
+            >
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+                <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/>
+                <polyline points="10 17 15 12 10 7"/>
+                <line x1="15" y1="12" x2="3" y2="12"/>
               </svg>
-            )}
-            <span>Theme</span>
-          </button>
+              <span>Sign In</span>
+            </button>
+          )}
           <button
             className="mobile-nav-btn"
             onClick={() => setMobileNavExpanded(true)}
