@@ -273,6 +273,29 @@
   font-weight: 400;
 }
 
+/* Used by AddTargetForm for the all-school lead checkbox */
+.checkbox-label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-family: 'adidasFG', sans-serif;
+  font-size: 0.75rem;
+  font-weight: 600;
+  font-style: italic;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(255,255,255,0.6);
+  cursor: pointer;
+}
+
+.checkbox-label input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: #E500A4;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
 /* ── Error ── */
 .error-message,
 .form-error {

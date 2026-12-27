@@ -190,6 +190,9 @@ function TargetDetailPanel({ target, sport, isOpen, onClose, isUserAllowed, user
               {target.region}
             </span>
           )}
+          {target.allSchoolLead && (
+            <span className="tdp-badge tdp-badge-allschool">ALL-SCHOOL LEAD</span>
+          )}
         </div>
 
         {/* Quick status select */}

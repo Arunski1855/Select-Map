@@ -257,3 +257,21 @@ export const updateContractDetails = async () => {}
 export const addContractHistory = async () => {}
 export const subscribeToContractHistory = (a, b, cb) => { cb([]); return () => {} }
 export const updateProgramHistoricals = async () => {}
+
+// Basketball tier migration stubs
+export const getBasketballTierMigrationPreview = async () => ({
+  archivedExcluded: 2,
+  records: [
+    { id: 'prog1', name: 'Prolific Prep',              gender: 'Boys',  city: 'Napa',         state: 'CA', kind: 'program', fbPath: 'programs/basketball', currentTier: 'Gold',   suggestedTier: 'S-Tier'   },
+    { id: 'prog2', name: 'DME Academy',                gender: 'Boys',  city: 'Daytona Beach', state: 'FL', kind: 'program', fbPath: 'programs/basketball', currentTier: 'Silver', suggestedTier: 'S-Tier'   },
+    { id: 'prog3', name: 'Sarasota HS',                gender: 'Boys',  city: 'Sarasota',     state: 'FL', kind: 'program', fbPath: 'programs/basketball', currentTier: 'Gold',   suggestedTier: 'Stripes'  },
+    { id: 'prog4', name: 'Charlotte HS',               gender: 'Boys',  city: 'Charlotte',    state: 'NC', kind: 'program', fbPath: 'programs/basketball', currentTier: 'Silver', suggestedTier: 'Regional' },
+    { id: 'prog5', name: 'Combine Academy',            gender: 'Boys',  city: 'Combine',      state: 'NC', kind: 'program', fbPath: 'programs/basketball', currentTier: 'Bronze', suggestedTier: 'Regional' },
+    { id: 'prog6', name: 'Archbishop Spalding',        gender: 'Boys',  city: 'Severn',       state: 'MD', kind: 'program', fbPath: 'programs/basketball', currentTier: '',       suggestedTier: 'Regional' },
+    { id: 'prog7', name: 'Academy of Central Florida', gender: 'Boys',  city: 'Kissimmee',    state: 'FL', kind: 'program', fbPath: 'programs/basketball', currentTier: '',       suggestedTier: 'Stripes'  },
+    { id: 'tgt1',  name: 'Lakeview Academy',           gender: 'Girls', city: 'Atlanta',      state: 'GA', kind: 'target',  fbPath: 'targetPrograms/basketball', currentTier: 'Gold', suggestedTier: 'Stripes' },
+  ],
+})
+
+export const executeBasketballTierMigration = async (assignments) => Object.keys(assignments).length
+
