@@ -868,10 +868,42 @@ export const markAllNotificationsRead = async (email, notifIds) => {
 // Basketball tier migration (admin, basketball only)
 // Known automatic mappings — schools with no tier still require a manual choice
 const BASKETBALL_TIER_AUTO_MAP = { Gold: 'Stripes', Silver: 'Regional', Bronze: 'Regional' }
-const BASKETBALL_NEW_TIERS = ['Sel3ct', 'Stripes', 'Regional']
+const BASKETBALL_NEW_TIERS = ['S-Tier', 'Stripes', 'Regional']
+
+// Returns the specific tier override for a school by name+gender, or:
+//   null      → exclude from migration (not a Select school)
+//   undefined → use the auto-map (no override)
+function getBasketballSchoolOverride(name, gender) {
+  if (!name) return undefined
+  const n = name.toLowerCase()
+  const g = (gender || 'Boys').toLowerCase()
+
+  // Not Select — exclude from migration (belt+suspenders alongside isSelect===false)
+  if (n.includes('pace') && (n.includes('monsignor') || n.includes('pace high'))) return null
+  if (n.includes('brewster')) return null
+  if (n.includes("st. joe") || n.includes("st joe") || n.includes('metuchen')) return null
+
+  // S-Tier by name
+  if (n.includes('prolific')) return 'S-Tier'
+  if (n.includes('spire') && !n.includes('international') && g === 'boys') return 'S-Tier'
+  if (n.includes('columbus')) return 'S-Tier'
+  if (n.includes('dme')) return 'S-Tier'          // both boys and girls DME
+  if (n.includes('sunrise christian')) return 'S-Tier'
+
+  // Blank schools with known regional mapping
+  if (n.includes('spalding')) return 'Regional'
+  if ((n.includes('spire') && n.includes('international')) || (n.includes('spire') && g === 'girls')) return 'Regional'
+  if (n.includes('st francis') || n.includes('st. francis')) return 'Regional'
+
+  // Blank school with Stripes mapping
+  if (n.includes('academy of central florida') || n.includes('central florida')) return 'Stripes'
+
+  return undefined // use auto-map
+}
 
 // Returns records that need attention: auto-mapped ones pre-filled, others left blank.
 // Active programs only (isArchived !== true). Targets included as-is (no archive flag).
+// Non-Select programs (isSelect===false) are excluded.
 export const getBasketballTierMigrationPreview = async () => {
   const { get } = await import('firebase/database')
   const [progSnap, targSnap] = await Promise.all([
@@ -886,15 +918,19 @@ export const getBasketballTierMigrationPreview = async () => {
     if (!snap.exists()) return
     for (const [id, record] of Object.entries(snap.val())) {
       if (record.isArchived) { archivedExcluded++; continue }
+      if (record.isSelect === false) continue // not a Select program
       const currentTier = record.level || ''
       if (BASKETBALL_NEW_TIERS.includes(currentTier)) continue // already migrated
+      const override = getBasketballSchoolOverride(record.name, record.gender)
+      if (override === null) continue // explicitly non-Select
+      const suggestedTier = override !== undefined ? override : (BASKETBALL_TIER_AUTO_MAP[currentTier] || '')
       records.push({
         id,
         name: record.name || id,
         kind,
         fbPath,
         currentTier,
-        suggestedTier: BASKETBALL_TIER_AUTO_MAP[currentTier] || '',
+        suggestedTier,
       })
     }
   }

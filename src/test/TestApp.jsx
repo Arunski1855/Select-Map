@@ -11,7 +11,8 @@ const MOCK_TARGET = {
   state: 'CA',
   status: 'target',
   sport: 'basketball',
-  tier: 'Sel3ct',
+  level: 'S-Tier',
+  allSchoolLead: true,
   headCoach: 'Coach Johnson',
   conference: 'West Coast Select',
 }
@@ -121,7 +122,7 @@ export default function TestApp() {
                     style={{ background: '#111', color: '#fff', border: '1px solid #333', padding: '2px 4px', fontSize: '0.75rem', width: 90 }}
                   >
                     <option value="">— skip —</option>
-                    <option value="Sel3ct">Sel3ct</option>
+                    <option value="S-Tier">S-Tier</option>
                     <option value="Stripes">Stripes</option>
                     <option value="Regional">Regional</option>
                   </select>

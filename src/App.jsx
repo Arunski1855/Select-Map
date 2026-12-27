@@ -621,7 +621,7 @@ function AdminPanel({ isOpen, onClose, allowedUsers }) {
         <div className="admin-migration-section">
           <h3>Update Basketball Tiers</h3>
           <p className="admin-description">
-            Sets each school's new tier. Gold → Stripes, Silver → Regional, Bronze → Regional are pre-filled. Schools with no tier need a pick. Archived records excluded. Football is not affected.
+            Sets each school's tier. S-Tier schools are pre-filled by name; Gold → Stripes; Silver and Bronze → Regional. Schools not shown are already on the new tiers. Archived records excluded. Football is not affected.
           </p>
 
           {migrationState === 'idle' && (
@@ -670,7 +670,7 @@ function AdminPanel({ isOpen, onClose, allowedUsers }) {
                                 disabled={migrationState === 'confirming'}
                               >
                                 <option value="">— skip —</option>
-                                <option value="Sel3ct">Sel3ct</option>
+                                <option value="S-Tier">S-Tier</option>
                                 <option value="Stripes">Stripes</option>
                                 <option value="Regional">Regional</option>
                               </select>
@@ -1234,7 +1234,7 @@ function ReportsModal({ isOpen, onClose, programs, events, sport, allContractDet
       case 'location': return `${item.state || ''},${item.city || ''}`
       case 'region': return item.region || ''
       case 'level': {
-        const levelOrder = { 'Sel3ct': 0, 'Stripes': 1, 'Regional': 2, 'Gold': 3, 'Silver': 4, 'Bronze': 5 }
+        const levelOrder = { 'S-Tier': 0, 'Stripes': 1, 'Regional': 2, 'Gold': 3, 'Silver': 4, 'Bronze': 5 }
         return levelOrder[item.level] ?? 6
       }
       case 'conference': return item.conference || ''
@@ -1381,7 +1381,7 @@ function ReportsModal({ isOpen, onClose, programs, events, sport, allContractDet
 
               <h3>Programs by Level</h3>
               <div className="report-level-breakdown">
-                {['Sel3ct', 'Stripes', 'Regional', 'Gold', 'Silver', 'Bronze'].map(level => {
+                {['S-Tier', 'Stripes', 'Regional', 'Gold', 'Silver', 'Bronze'].map(level => {
                   const count = filtered.filter(p => p.level === level).length
                   if (count === 0) return null
                   return (

@@ -58,7 +58,7 @@ export const BS_ISLANDS = [
 export const LEVEL_COLORS = {
   'Mahomes': '#e31837',
   // Basketball tiers (new)
-  'Sel3ct': '#E500A4',
+  'S-Tier': '#E500A4',
   'Stripes': '#8a8d8f',
   // Legacy basketball tiers (kept for existing records)
   'Gold': '#c9a84c',
@@ -69,7 +69,7 @@ export const LEVEL_COLORS = {
 }
 
 // Program levels by sport
-export const BASKETBALL_PROGRAM_LEVELS = ['Sel3ct', 'Stripes', 'Regional']
+export const BASKETBALL_PROGRAM_LEVELS = ['S-Tier', 'Stripes', 'Regional']
 export const PROGRAM_LEVELS = BASKETBALL_PROGRAM_LEVELS
 export const FOOTBALL_PROGRAM_LEVELS = ['Mahomes', 'Gold', 'Silver', 'Bronze', 'Regional']
 
