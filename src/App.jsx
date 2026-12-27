@@ -2909,7 +2909,8 @@ function App() {
   const [pendingTargetNav, setPendingTargetNav] = useState(null) // { targetId, sport, actionItemId } waiting for list to load
   const [targetDetailInitialTab, setTargetDetailInitialTab] = useState('info')
   const [targetDetailFocusItemId, setTargetDetailFocusItemId] = useState(null)
-  const [pendingProgramNav, setPendingProgramNav] = useState(null) // { programId, sport, actionItemId } waiting for tab+programs to load
+  const [pendingProgramNav, setPendingProgramNav] = useState(null) // { programId, targetTab, actionItemId } waiting for tab+programs to load
+  const [loadedProgramsTab, setLoadedProgramsTab] = useState(null) // which activeTab the current programs list is for
   const [programDetailInitialTab, setProgramDetailInitialTab] = useState('info')
   const [programDetailFocusItemId, setProgramDetailFocusItemId] = useState(null)
   const [isTargetFormOpen, setIsTargetFormOpen] = useState(false)
@@ -3073,24 +3074,27 @@ function App() {
   useEffect(() => {
     if (activeTab === 'events') return
     setIsLoading(true)
+    setLoadedProgramsTab(null) // mark as loading; prevents pending nav from firing against stale list
     setPrograms([]) // clear before subscribing so stale markers don't flash
 
     // Sterling and all-football tabs share football Firebase path
     const sportKey = (activeTab === 'sterling' || activeTab === 'all-football') ? 'football' : activeTab
+    const tab = activeTab
 
     const unsubscribe = subscribeToPrograms(sportKey, (data) => {
       let filtered = data.filter(p => !p.isArchived).map(p => ({
         ...p,
         name: p.name?.replace(/\bMt\.?\s*Zion(?:\s+Prep)?\b/gi, 'Mt. Zion Prep')
       }))
-      if (activeTab === 'sterling') {
+      if (tab === 'sterling') {
         filtered = filtered.filter(p => p.level === 'Gold')
-      } else if (activeTab === 'football') {
+      } else if (tab === 'football') {
         // Show Mahomes-tier + legacy programs with no level (pre-tier system)
         filtered = filtered.filter(p => p.level === 'Mahomes' || !p.level || p.level === '')
       }
       // all-football: no level filter — shows every football program
       setPrograms(filtered)
+      setLoadedProgramsTab(tab)
       setIsLoading(false)
     })
 
@@ -3163,9 +3167,11 @@ function App() {
     setPendingTargetNav(null)
   }, [targetPrograms, loadedTargetsSport, pendingTargetNav]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Open a pending inbox navigation for a program once programs load on the right tab
+  // Open a pending inbox navigation for a program once the right tab's programs have loaded
   useEffect(() => {
-    if (!pendingProgramNav || isLoading || programs.length === 0) return
+    if (!pendingProgramNav || !loadedProgramsTab) return
+    // Wait until the list for the requested tab arrives
+    if (loadedProgramsTab !== pendingProgramNav.targetTab) return
     const prog = programs.find(p => p.id === pendingProgramNav.programId)
     if (prog) {
       setSelectedProgram(prog)
@@ -3175,7 +3181,7 @@ function App() {
       toast.error('That program no longer exists — it may have been removed.')
     }
     setPendingProgramNav(null)
-  }, [programs, isLoading, pendingProgramNav]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [programs, loadedProgramsTab, pendingProgramNav]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Subscribe to all contract details for the current sport (auth-gated)
   useEffect(() => {
@@ -6308,7 +6314,7 @@ function App() {
             : notifSport === '3ssb' ? '3ssb'
             : 'basketball'
           setActiveTab(targetTab)
-          setPendingProgramNav({ programId, actionItemId: actionItemId || null })
+          setPendingProgramNav({ programId, targetTab, actionItemId: actionItemId || null })
         }}
       />
 
