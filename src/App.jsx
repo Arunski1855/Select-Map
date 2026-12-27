@@ -5899,6 +5899,58 @@ function App() {
                     </div>
                   </>
                 )}
+                {/* Map tools: Contracts Layer, Bulk Edit, Directory, Labels — hidden on Targets/Events */}
+                {activeTab !== 'targets' && activeTab !== 'events' && (
+                  <>
+                    <div className="mobile-nav-sheet-divider" />
+                    {isUserAllowed && (
+                      <button
+                        className={`mobile-nav-sheet-item${showContractMapLayer ? ' active' : ''}`}
+                        onClick={() => { setShowContractMapLayer(v => !v); setMobileNavExpanded(false) }}
+                      >
+                        <span className="mobile-nav-sheet-icon">
+                          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                            <polyline points="14 2 14 8 20 8"/>
+                          </svg>
+                        </span>
+                        <span>Contracts Layer {showContractMapLayer ? 'On' : 'Off'}</span>
+                      </button>
+                    )}
+                    {isUserAllowed && (
+                      <button className="mobile-nav-sheet-item" onClick={() => { setIsBulkEditOpen(true); setMobileNavExpanded(false) }}>
+                        <span className="mobile-nav-sheet-icon">
+                          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+                            <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+                          </svg>
+                        </span>
+                        <span>Bulk Edit</span>
+                      </button>
+                    )}
+                    <button className="mobile-nav-sheet-item" onClick={() => { setShowSchoolDirectory(v => !v); setMobileNavExpanded(false) }}>
+                      <span className="mobile-nav-sheet-icon">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                          <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/>
+                          <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>
+                        </svg>
+                      </span>
+                      <span>Directory</span>
+                    </button>
+                    <button
+                      className={`mobile-nav-sheet-item${showMapLabels ? ' active' : ''}`}
+                      onClick={() => { setShowMapLabels(v => !v); setMobileNavExpanded(false) }}
+                    >
+                      <span className="mobile-nav-sheet-icon">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                          <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/>
+                          <line x1="7" y1="7" x2="7.01" y2="7"/>
+                        </svg>
+                      </span>
+                      <span>Labels {showMapLabels ? 'On' : 'Off'}</span>
+                    </button>
+                  </>
+                )}
                 <div className="mobile-nav-sheet-divider" />
                 <button
                   className={`mobile-nav-sheet-item${compactMode ? ' active' : ''}`}

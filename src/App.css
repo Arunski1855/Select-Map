@@ -14361,14 +14361,42 @@ textarea {
   color: rgba(255,255,255,0.7) !important;
 }
 
-/* Tablet (769-1270px): hide cs-action-btn to unclutter second row */
+/* Tablet (769-1270px): cs-row2 becomes a scrollable second row (same pattern as mobile) */
 @media (min-width: 769px) and (max-width: 1270px) {
-  .cs-action-btn,
-  .cs-action-btn.cs-dropdown {
-    display: none;
+  .command-strip {
+    flex-wrap: wrap;
+    height: auto;
   }
+  .cs-tabs {
+    width: 100%;
+    flex-shrink: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    height: 36px;
+    padding: 0 4px;
+    gap: 0;
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+  }
+  .cs-tabs::-webkit-scrollbar { display: none; }
+  .cs-row2 {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    min-height: 32px;
+    padding: 0 4px;
+    gap: 4px;
+  }
+  .cs-row2::-webkit-scrollbar { display: none; }
   .cs-search {
     min-width: 160px;
+    max-width: none;
+    height: 32px;
   }
 }
 
@@ -14391,5 +14419,28 @@ textarea {
   .modal-content .form-actions,
   .modal-content .form-submit-row {
     padding-bottom: calc(12px + env(safe-area-inset-bottom));
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   MOBILE UI OVERHAUL — ROUND 3 FIXES
+   ═══════════════════════════════════════════════════════════════ */
+
+/* Hide the fixed round FAB on mobile — td-add-btn in Targets header handles it */
+@media (max-width: 768px) {
+  .td-fab {
+    display: none !important;
+  }
+}
+
+/* td-export-dropdown: prevent bleed off left edge at 390px */
+@media (max-width: 768px) {
+  .td-export-dropdown {
+    position: fixed;
+    top: auto;
+    left: 8px;
+    right: 8px;
+    min-width: 0;
+    z-index: 2000;
   }
 }
