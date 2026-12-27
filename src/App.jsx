@@ -4363,7 +4363,7 @@ function App() {
         </nav>
 
         {/* CENTER: Search + RIGHT: Actions — wrapped so row 2 scrolls on mobile */}
-        <div className="cs-row2">
+        <div className={`cs-row2${(activeTab === 'targets' || activeTab === 'events' || !user) ? ' cs-row2--empty' : ''}`}>
         {/* CENTER: Search */}
         {activeTab !== 'events' && activeTab !== 'targets' && user && (
           <div className={`cs-search${searchFocused ? ' cs-search--focused' : ''}`}>
@@ -5688,7 +5688,7 @@ function App() {
         )}
 
         {/* Floating status footer — overlays map, does not push content */}
-        <footer className="footer">
+        <footer className={`footer${activeTab === 'targets' ? ' footer--targets' : ''}`}>
           {(activeTab === 'basketball' || activeTab === 'football' || activeTab === 'sterling' || activeTab === 'all-football') && (
             <div className="stier-banner">
               <span className="stier-text">WELCOME TO THE S-TIER</span>
@@ -5703,10 +5703,11 @@ function App() {
             {user && ` | Signed in as ${user.email}`}
           </p>
         </footer>
+
       </main>
 
       {/* Mobile Bottom Navigation Bar */}
-      <nav className={`mobile-bottom-nav${mobileNavExpanded ? ' expanded' : ''}${mobileSearchOpen ? ' search-open' : ''}`}>
+      <nav className={`mobile-bottom-nav${mobileNavExpanded ? ' expanded' : ''}${mobileSearchOpen ? ' search-open' : ''}`} data-tab={activeTab}>
         {/* Search overlay */}
         {mobileSearchOpen && (
           <div className="mobile-search-overlay">
@@ -5765,6 +5766,38 @@ function App() {
                 </button>
               </div>
               <div className="mobile-nav-sheet-items">
+                {/* Theme + Admin in-line at top of items */}
+                <div className="mobile-nav-sheet-display-row">
+                  <button
+                    className={`mobile-nav-sheet-display-btn${darkMode ? ' active' : ''}`}
+                    onClick={() => setDarkMode(!darkMode)}
+                  >
+                    {darkMode ? (
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <circle cx="12" cy="12" r="5"/>
+                        <line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/>
+                        <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/>
+                      </svg>
+                    ) : (
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+                      </svg>
+                    )}
+                    <span>{darkMode ? 'Light Mode' : 'Dark Mode'}</span>
+                  </button>
+                  {isUserAllowed && (
+                    <button
+                      className="mobile-nav-sheet-display-btn"
+                      onClick={() => { setIsAdminPanelOpen(true); setMobileNavExpanded(false) }}
+                    >
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <circle cx="12" cy="8" r="4"/><path d="M6 20v-2a6 6 0 0 1 12 0v2"/>
+                      </svg>
+                      <span>Admin</span>
+                    </button>
+                  )}
+                </div>
+                <div className="mobile-nav-sheet-divider" />
                 <button className="mobile-nav-sheet-item" onClick={() => { setIsAnalyticsOpen(true); setMobileNavExpanded(false) }}>
                   <span className="mobile-nav-sheet-icon">
                     <svg width="24" height="24" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2">
@@ -5867,6 +5900,58 @@ function App() {
                     </div>
                   </>
                 )}
+                {/* Map tools: Contracts Layer, Bulk Edit, Directory, Labels — hidden on Targets/Events */}
+                {activeTab !== 'targets' && activeTab !== 'events' && (
+                  <>
+                    <div className="mobile-nav-sheet-divider" />
+                    {isUserAllowed && (
+                      <button
+                        className={`mobile-nav-sheet-item${showContractMapLayer ? ' active' : ''}`}
+                        onClick={() => { setShowContractMapLayer(v => !v); setMobileNavExpanded(false) }}
+                      >
+                        <span className="mobile-nav-sheet-icon">
+                          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                            <polyline points="14 2 14 8 20 8"/>
+                          </svg>
+                        </span>
+                        <span>Contracts Layer {showContractMapLayer ? 'On' : 'Off'}</span>
+                      </button>
+                    )}
+                    {isUserAllowed && (
+                      <button className="mobile-nav-sheet-item" onClick={() => { setIsBulkEditOpen(true); setMobileNavExpanded(false) }}>
+                        <span className="mobile-nav-sheet-icon">
+                          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+                            <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+                          </svg>
+                        </span>
+                        <span>Bulk Edit</span>
+                      </button>
+                    )}
+                    <button className="mobile-nav-sheet-item" onClick={() => { setShowSchoolDirectory(v => !v); setMobileNavExpanded(false) }}>
+                      <span className="mobile-nav-sheet-icon">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                          <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/>
+                          <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>
+                        </svg>
+                      </span>
+                      <span>Directory</span>
+                    </button>
+                    <button
+                      className={`mobile-nav-sheet-item${showMapLabels ? ' active' : ''}`}
+                      onClick={() => { setShowMapLabels(v => !v); setMobileNavExpanded(false) }}
+                    >
+                      <span className="mobile-nav-sheet-icon">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                          <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/>
+                          <line x1="7" y1="7" x2="7.01" y2="7"/>
+                        </svg>
+                      </span>
+                      <span>Labels {showMapLabels ? 'On' : 'Off'}</span>
+                    </button>
+                  </>
+                )}
                 <div className="mobile-nav-sheet-divider" />
                 <button
                   className={`mobile-nav-sheet-item${compactMode ? ' active' : ''}`}
@@ -5882,6 +5967,14 @@ function App() {
                   <span>Compact Mode {compactMode ? 'On' : 'Off'}</span>
                 </button>
               </div>
+              {/* Sign Out — small, tucked at bottom right */}
+              {user && (
+                <div className="mobile-nav-sheet-signout-row">
+                  <button className="mobile-nav-sheet-signout-btn" onClick={() => { logOut(); setMobileNavExpanded(false) }}>
+                    Sign Out
+                  </button>
+                </div>
+              )}
             </div>
           </>
         )}
@@ -5909,30 +6002,36 @@ function App() {
               <line x1="5" y1="12" x2="19" y2="12"/>
             </svg>
           </button>
-          <button
-            className={`mobile-nav-btn${darkMode ? ' active' : ''}`}
-            onClick={() => setDarkMode(!darkMode)}
-            title="Theme"
-          >
-            {darkMode ? (
+          {user ? (
+            <button
+              className={`mobile-nav-btn mobile-nav-btn--inbox${isInboxOpen ? ' active' : ''}`}
+              onClick={() => setIsInboxOpen(o => !o)}
+              title="Inbox"
+              style={{ position: 'relative' }}
+            >
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <circle cx="12" cy="12" r="5"/>
-                <line x1="12" y1="1" x2="12" y2="3"/>
-                <line x1="12" y1="21" x2="12" y2="23"/>
-                <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/>
-                <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
-                <line x1="1" y1="12" x2="3" y2="12"/>
-                <line x1="21" y1="12" x2="23" y2="12"/>
-                <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/>
-                <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
+                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+                <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
               </svg>
-            ) : (
+              {userNotifications.filter(n => !n.read).length > 0 && (
+                <span className="mobile-nav-badge">{userNotifications.filter(n => !n.read).length}</span>
+              )}
+              <span>Inbox</span>
+            </button>
+          ) : (
+            <button
+              className="mobile-nav-btn"
+              onClick={() => setIsAuthModalOpen(true)}
+              title="Sign In"
+            >
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+                <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/>
+                <polyline points="10 17 15 12 10 7"/>
+                <line x1="15" y1="12" x2="3" y2="12"/>
               </svg>
-            )}
-            <span>Theme</span>
-          </button>
+              <span>Sign In</span>
+            </button>
+          )}
           <button
             className="mobile-nav-btn"
             onClick={() => setMobileNavExpanded(true)}

@@ -14012,3 +14012,454 @@ textarea {
   }
 }
 
+
+/* ═══════════════════════════════════════════════════════════════
+   MOBILE UI OVERHAUL — PR 42 (rebuilt on main 155fd6d)
+   Target: ≤768px / iPhone PWA
+   ═══════════════════════════════════════════════════════════════ */
+
+/* 1. Safe-area support — requires viewport-fit=cover in index.html */
+@supports (padding-top: env(safe-area-inset-top)) {
+  .header {
+    padding-top: calc(0.6rem + env(safe-area-inset-top));
+  }
+}
+
+/* 2. Mobile header: logo only, hide all action buttons */
+@media (max-width: 768px) {
+  .header-actions {
+    display: none !important;
+  }
+}
+
+/* 3. Inbox badge on bottom nav Inbox button */
+.mobile-nav-btn--inbox {
+  position: relative;
+}
+
+.mobile-nav-badge {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  background: var(--adi-magenta);
+  color: var(--adi-white);
+  font-size: 0.6rem;
+  font-weight: 700;
+  font-family: var(--font-heading-compressed);
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  pointer-events: none;
+}
+
+/* 4. More sheet — theme + admin toggle row at top */
+.mobile-nav-sheet-toprow {
+  display: flex;
+  gap: 8px;
+  padding: 0 16px 12px;
+  border-bottom: 1px solid rgba(255,255,255,0.08);
+  margin-bottom: 4px;
+}
+
+.mobile-nav-sheet-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  padding: 10px 12px;
+  background: rgba(255,255,255,0.06);
+  border: 1px solid rgba(255,255,255,0.1);
+  color: var(--adi-white);
+  font-family: var(--font-heading-compressed);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: var(--letter-spacing-brand);
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background var(--transition-fast);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mobile-nav-sheet-toggle:active {
+  background: rgba(255,255,255,0.12);
+}
+
+.mobile-nav-sheet-toggle.active {
+  border-color: var(--adi-magenta);
+  color: var(--adi-magenta);
+}
+
+/* 5. Sign Out — tiny, bottom-right of More sheet */
+.mobile-nav-sheet-signout-row {
+  display: flex;
+  justify-content: flex-end;
+  padding: 12px 16px 4px;
+  border-top: 1px solid rgba(255,255,255,0.06);
+  margin-top: 4px;
+}
+
+.mobile-nav-sheet-signout-btn {
+  background: transparent;
+  border: none;
+  color: rgba(255,255,255,0.4);
+  font-family: var(--font-heading-compressed);
+  font-size: 0.65rem;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  padding: 4px 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mobile-nav-sheet-signout-btn:active {
+  color: rgba(255,255,255,0.7);
+}
+
+/* 6. Targets tab — compact header on mobile */
+@media (max-width: 768px) {
+  /* hide view-mode toggle and export on mobile; accessible from More sheet */
+  .td-header-center {
+    display: none;
+  }
+  .td-export-btn {
+    display: none;
+  }
+  /* priority filter stays but shrinks */
+  .td-filter-select {
+    font-size: 0.72rem;
+    padding: 5px 8px;
+  }
+  /* KPI bar: horizontal scroll strip */
+  .td-kpi-bar {
+    overflow-x: auto;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    flex-wrap: nowrap;
+    padding: 8px 12px;
+  }
+  .td-kpi-bar::-webkit-scrollbar {
+    display: none;
+  }
+  .td-kpi-item {
+    min-width: 72px;
+    flex-shrink: 0;
+  }
+  /* remove the empty row under tab strip */
+  .td-empty-row {
+    display: none;
+  }
+}
+
+/* 7. Fix programs-layout / map height on mobile to account for bottom nav + safe area */
+@media (max-width: 768px) {
+  .programs-layout,
+  .map-container {
+    padding-bottom: calc(68px + env(safe-area-inset-bottom));
+  }
+
+  /* Detail panels should sit above the bottom nav */
+  .program-detail-panel,
+  .target-detail-panel {
+    bottom: calc(68px + env(safe-area-inset-bottom));
+    max-height: calc(100dvh - 68px - env(safe-area-inset-bottom) - env(safe-area-inset-top));
+  }
+
+  /* Modals: full-screen sheet from bottom on mobile */
+  .modal-content,
+  .modal-content.target-form-content {
+    margin: auto 0 0;
+    width: 100%;
+    max-width: 100%;
+    border-radius: 0;
+    max-height: 92dvh;
+    overflow-y: auto;
+  }
+
+  /* Admin panel: full sheet */
+  .admin-panel {
+    width: 100%;
+    max-width: 100%;
+    border-radius: 0;
+    top: auto;
+    bottom: 0;
+    right: 0;
+    left: 0;
+    max-height: 90dvh;
+    overflow-y: auto;
+  }
+}
+
+/* 8. Tablet breakpoint (769–1270px): stop header actions from getting cut off */
+@media (min-width: 769px) and (max-width: 1270px) {
+  .header {
+    flex-wrap: nowrap;
+  }
+  .header-actions {
+    flex-shrink: 0;
+    gap: 0.35rem;
+  }
+  .user-email {
+    display: none;
+  }
+  .admin-btn,
+  .logout-btn,
+  .login-btn {
+    padding: 0.3rem 0.55rem;
+    font-size: 0.72rem;
+  }
+  .inbox-bell-btn,
+  .push-alert-btn,
+  .theme-toggle {
+    padding: 0.3rem 0.4rem;
+    font-size: 0.9rem;
+  }
+  .add-btn-full {
+    display: none;
+  }
+  .add-btn-short {
+    display: inline;
+  }
+  /* Search: allow it to shrink */
+  .cs-search {
+    min-width: 120px;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   MOBILE UI OVERHAUL — ROUND 2 FIXES
+   ═══════════════════════════════════════════════════════════════ */
+
+/* Override round-1: un-hide td-header-center and td-export-btn;
+   make them compact icon-only on mobile instead */
+@media (max-width: 768px) {
+  .td-header-center {
+    display: flex !important;
+    flex-shrink: 0;
+  }
+  .td-view-toggle {
+    gap: 0;
+  }
+  .td-view-btn {
+    width: 32px;
+    height: 32px;
+    padding: 0;
+  }
+  .td-export-btn {
+    display: flex !important;
+    padding: 5px 8px;
+    font-size: 0;   /* hide text, keep icon */
+    gap: 0;
+    min-width: 32px;
+  }
+  .td-export-btn span { display: none; }
+  /* Hide FAB on Targets tab (td-add-btn handles it) */
+  .mobile-bottom-nav[data-tab="targets"] .mobile-nav-btn-primary {
+    display: none;
+  }
+}
+
+/* cs-row2: collapse when empty (Targets/Events tab or logged out) */
+@media (max-width: 768px) {
+  .cs-row2--empty {
+    display: none !important;
+  }
+}
+
+/* cs-actions on mobile: show gender pills only, hide icon buttons */
+@media (max-width: 768px) {
+  .cs-action-btn,
+  .cs-action-btn.cs-dropdown {
+    display: none !important;
+  }
+  .cs-actions {
+    overflow: visible;
+  }
+  .cs-row2 {
+    padding: 0 4px;
+    gap: 4px;
+  }
+}
+
+/* Targets dashboard: single-column on mobile (fix card overlap) */
+@media (max-width: 768px) {
+  .td-dashboard-main,
+  .td-dashboard-main--with-map {
+    grid-template-columns: 1fr !important;
+    min-height: auto;
+  }
+  .td-dashboard-right .td-hot-cards {
+    overflow-y: visible;
+    max-height: none;
+  }
+  .td-dashboard-map-col {
+    min-height: 300px;
+  }
+  .td-mini-map-wrap {
+    min-height: 220px;
+  }
+  /* Bottom padding so add btn / status pill clears nav bar */
+  .td-dashboard,
+  .targets-list-view,
+  .td-kanban-board,
+  .td-map-layout {
+    padding-bottom: calc(80px + env(safe-area-inset-bottom));
+  }
+}
+
+/* More sheet: display-row for Theme + Admin inside items */
+.mobile-nav-sheet-display-row {
+  display: flex;
+  gap: 8px;
+  padding: 12px 16px;
+  background: rgba(255,255,255,0.03);
+  border-bottom: 1px solid rgba(255,255,255,0.08);
+}
+
+.mobile-nav-sheet-display-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  padding: 10px 14px;
+  background: rgba(255,255,255,0.08);
+  border: 1px solid rgba(255,255,255,0.15);
+  color: #fff;
+  font-family: var(--font-heading-compressed);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: var(--letter-spacing-brand);
+  text-transform: uppercase;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.15s;
+}
+
+.mobile-nav-sheet-display-btn:active {
+  background: rgba(255,255,255,0.14);
+}
+
+.mobile-nav-sheet-display-btn.active {
+  background: rgba(229,0,164,0.15);
+  border-color: #E500A4;
+  color: #E500A4;
+}
+
+/* More sheet: ensure label text is always white on texture background */
+.mobile-nav-sheet-items .mobile-nav-sheet-item {
+  color: #fff;
+}
+.mobile-nav-sheet-label {
+  color: rgba(255,255,255,0.45) !important;
+}
+.mobile-sheet-label {
+  color: rgba(255,255,255,0.7) !important;
+}
+
+/* Tablet (769-1270px): cs-row2 becomes a scrollable second row (same pattern as mobile) */
+@media (min-width: 769px) and (max-width: 1270px) {
+  .command-strip {
+    flex-wrap: wrap;
+    height: auto;
+  }
+  .cs-tabs {
+    width: 100%;
+    flex-shrink: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    height: 36px;
+    padding: 0 4px;
+    gap: 0;
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+  }
+  .cs-tabs::-webkit-scrollbar { display: none; }
+  .cs-row2 {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    min-height: 32px;
+    padding: 0 4px;
+    gap: 4px;
+  }
+  .cs-row2::-webkit-scrollbar { display: none; }
+  .cs-search {
+    min-width: 160px;
+    max-width: none;
+    height: 32px;
+  }
+}
+
+/* Add Program / Add Target modal: full-width bottom sheet on mobile */
+@media (max-width: 768px) {
+  .modal-overlay {
+    align-items: flex-end;
+    padding: 0;
+  }
+  .modal-content {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    max-height: 92dvh !important;
+    overflow-y: auto !important;
+    border-top: 2px solid #E500A4;
+    animation: slideUpSheet 0.25s cubic-bezier(0.4,0,0.2,1);
+  }
+  /* Pad the form content so submit button clears safe area */
+  .modal-content .form-actions,
+  .modal-content .form-submit-row {
+    padding-bottom: calc(12px + env(safe-area-inset-bottom));
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   MOBILE UI OVERHAUL — ROUND 3 FIXES
+   ═══════════════════════════════════════════════════════════════ */
+
+/* Hide the fixed round FAB on mobile — td-add-btn in Targets header handles it */
+@media (max-width: 768px) {
+  .td-fab {
+    display: none !important;
+  }
+}
+
+/* td-export-dropdown: prevent bleed off left edge at 390px */
+@media (max-width: 768px) {
+  .td-export-dropdown {
+    position: fixed;
+    top: auto;
+    left: 8px;
+    right: 8px;
+    min-width: 0;
+    z-index: 2000;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   MOBILE UI OVERHAUL — ROUND 4 FIXES
+   ═══════════════════════════════════════════════════════════════ */
+
+/* Contracts Layer legend: lift above bottom bar + status strip + safe area */
+@media (max-width: 768px) {
+  .contract-map-legend {
+    bottom: calc(80px + env(safe-area-inset-bottom));
+    right: 10px;
+  }
+}
+
+/* Footer status pill: hide on Targets tab on phones (KPI numbers row already shows the count) */
+@media (max-width: 768px) {
+  .footer--targets {
+    display: none;
+  }
+}
