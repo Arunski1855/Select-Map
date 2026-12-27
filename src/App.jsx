@@ -2648,8 +2648,9 @@ function App() {
   // Target Programs state
   const [targetPrograms, setTargetPrograms] = useState([])
   const [isTargetsLoading, setIsTargetsLoading] = useState(true)
+  const [loadedTargetsSport, setLoadedTargetsSport] = useState(null) // which sport the current targetPrograms is for
   const [selectedTargetProgram, setSelectedTargetProgram] = useState(null)
-  const [pendingTargetNav, setPendingTargetNav] = useState(null) // { targetId, actionItemId } waiting for targetPrograms to load
+  const [pendingTargetNav, setPendingTargetNav] = useState(null) // { targetId, sport, actionItemId } waiting for list to load
   const [targetDetailInitialTab, setTargetDetailInitialTab] = useState('info')
   const [targetDetailFocusItemId, setTargetDetailFocusItemId] = useState(null)
   const [isTargetFormOpen, setIsTargetFormOpen] = useState(false)
@@ -2845,25 +2846,31 @@ function App() {
   useEffect(() => {
     if (activeTab !== 'targets') return
     setIsTargetsLoading(true)
-    const unsubscribe = subscribeToTargetPrograms(targetsSport, (data) => {
+    setLoadedTargetsSport(null) // mark as loading; prevents pending nav from firing against stale list
+    const sport = targetsSport
+    const unsubscribe = subscribeToTargetPrograms(sport, (data) => {
       setTargetPrograms(data)
+      setLoadedTargetsSport(sport)
       setIsTargetsLoading(false)
     })
     return () => unsubscribe()
   }, [activeTab, targetsSport])
 
-  // Open a pending inbox navigation once targetPrograms has loaded
+  // Open a pending inbox navigation once the right sport's list has loaded
   useEffect(() => {
-    if (!pendingTargetNav || isTargetsLoading) return
+    if (!pendingTargetNav || !loadedTargetsSport) return
+    // Wait until the list for the requested sport arrives
+    if (loadedTargetsSport !== pendingTargetNav.sport) return
     const target = targetPrograms.find(t => t.id === pendingTargetNav.targetId)
     if (target) {
       setSelectedTargetProgram(target)
       setTargetDetailInitialTab('actions')
       setTargetDetailFocusItemId(pendingTargetNav.actionItemId || null)
+    } else {
+      toast.error('That target no longer exists — it may have been removed.')
     }
-    // Clear regardless — if list is loaded and target isn't there, it was deleted
     setPendingTargetNav(null)
-  }, [targetPrograms, isTargetsLoading, pendingTargetNav])
+  }, [targetPrograms, loadedTargetsSport, pendingTargetNav]) // eslint-disable-line react-hooks/exhaustive-deps
 
 
   // Subscribe to all contract details for the current sport (auth-gated)
@@ -5487,14 +5494,19 @@ function App() {
           const sport = notifSport || targetsSport
           setActiveTab('targets')
           if (sport !== targetsSport) setTargetsSport(sport)
-          const target = targetPrograms.find(t => t.id === targetId)
-          if (target) {
-            setSelectedTargetProgram(target)
-            setTargetDetailInitialTab('actions')
-            setTargetDetailFocusItemId(actionItemId || null)
+          // If the right sport is already loaded, open immediately
+          if (loadedTargetsSport === sport) {
+            const target = targetPrograms.find(t => t.id === targetId)
+            if (target) {
+              setSelectedTargetProgram(target)
+              setTargetDetailInitialTab('actions')
+              setTargetDetailFocusItemId(actionItemId || null)
+            } else {
+              toast.error('That target no longer exists — it may have been removed.')
+            }
           } else {
-            // List not yet loaded for this sport — remember and open when it arrives
-            setPendingTargetNav({ targetId, actionItemId: actionItemId || null })
+            // List loading or switching sport — store and open once it arrives
+            setPendingTargetNav({ targetId, sport, actionItemId: actionItemId || null })
           }
         }}
       />

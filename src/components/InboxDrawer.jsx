@@ -4,7 +4,6 @@ import './InboxDrawer.css'
 
 function InboxDrawer({ isOpen, onClose, user, onNavigateToTarget }) {
   const [notifications, setNotifications] = useState([])
-  const [expandedId, setExpandedId] = useState(null)
 
   useEffect(() => {
     if (!user?.email) return
@@ -84,6 +83,10 @@ function InboxDrawer({ isOpen, onClose, user, onNavigateToTarget }) {
                 <div
                   key={notif.id}
                   className={`inbox-row${notif.read ? '' : ' unread'}${isClickable ? ' clickable' : ''}`}
+                  onClick={isClickable ? () => handleClickRow(notif) : undefined}
+                  role={isClickable ? 'button' : undefined}
+                  tabIndex={isClickable ? 0 : undefined}
+                  onKeyDown={isClickable ? (e) => e.key === 'Enter' && handleClickRow(notif) : undefined}
                 >
                   <div className="inbox-row-bar" />
                   <div className="inbox-row-content">
@@ -97,20 +100,11 @@ function InboxDrawer({ isOpen, onClose, user, onNavigateToTarget }) {
                       <span className="inbox-row-time">{formatTime(notif.timestamp)}</span>
                       {!notif.read && <span className="inbox-row-dot" />}
                     </div>
-                    <div
-                      className={`inbox-row-msg${expandedId === notif.id ? ' expanded' : ''}`}
-                      onClick={() => setExpandedId(expandedId === notif.id ? null : notif.id)}
-                      title="Tap to expand"
-                    >
+                    <div className="inbox-row-msg">
                       {extractActionText(notif.message)}
                     </div>
                     {isClickable && (
-                      <button
-                        className="inbox-row-cta"
-                        onClick={() => handleClickRow(notif)}
-                      >
-                        View action item →
-                      </button>
+                      <div className="inbox-row-cta">View action item →</div>
                     )}
                   </div>
                 </div>

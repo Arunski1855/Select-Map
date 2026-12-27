@@ -185,8 +185,16 @@
   border-bottom: none;
 }
 
+.inbox-row.clickable {
+  cursor: pointer;
+}
+
 .inbox-row.clickable:hover {
-  background: #0f0f0f;
+  background: #111111;
+}
+
+.inbox-row.clickable:active {
+  background: #0d0d0d;
 }
 
 /* Left accent bar */
@@ -273,20 +281,9 @@
   font-family: 'adidas FG Compressed', 'Barlow Condensed', 'Arial Narrow', sans-serif;
   font-size: 0.8rem;
   color: #aaaaaa;
-  line-height: 1.4;
+  line-height: 1.45;
   letter-spacing: 0.02em;
   margin-bottom: 8px;
-  overflow: hidden;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  cursor: pointer;
-  transition: color 120ms;
-}
-
-.inbox-row-msg.expanded {
-  -webkit-line-clamp: unset;
-  display: block;
 }
 
 .inbox-row.unread .inbox-row-msg {
@@ -295,19 +292,15 @@
 
 .inbox-row-cta {
   font-family: 'adidas FG Compressed', 'Barlow Condensed', 'Arial Narrow', sans-serif;
-  font-size: 0.6rem;
+  font-size: 0.58rem;
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: #666666;
-  background: none;
-  border: none;
-  padding: 0;
-  cursor: pointer;
+  color: #555555;
   transition: color 160ms;
 }
 
-.inbox-row-cta:hover {
+.inbox-row.clickable:hover .inbox-row-cta {
   color: #E500A4;
 }
 
