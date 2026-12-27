@@ -4,6 +4,7 @@ import './InboxDrawer.css'
 
 function InboxDrawer({ isOpen, onClose, user, onNavigateToTarget }) {
   const [notifications, setNotifications] = useState([])
+  const [expandedId, setExpandedId] = useState(null)
 
   useEffect(() => {
     if (!user?.email) return
@@ -29,7 +30,7 @@ function InboxDrawer({ isOpen, onClose, user, onNavigateToTarget }) {
   const handleClickRow = useCallback(async (notif) => {
     await handleMarkRead(notif)
     if (notif.targetId && onNavigateToTarget) {
-      onNavigateToTarget({ targetId: notif.targetId, sport: notif.sport })
+      onNavigateToTarget({ targetId: notif.targetId, sport: notif.sport, actionItemId: notif.actionItemId })
       onClose()
     }
   }, [handleMarkRead, onNavigateToTarget, onClose])
@@ -46,6 +47,15 @@ function InboxDrawer({ isOpen, onClose, user, onNavigateToTarget }) {
   }
 
   const sorted = [...unread, ...notifications.filter(n => n.read)]
+
+  // Pull just the quoted action text out of the standard message format:
+  // "X tagged you on an action item for Y: "Z""
+  // Falls back to the full message for older formats.
+  const extractActionText = (msg) => {
+    if (!msg) return ''
+    const match = msg.match(/:\s*"(.+)"$/)
+    return match ? match[1] : msg
+  }
 
   return (
     <>
@@ -74,10 +84,6 @@ function InboxDrawer({ isOpen, onClose, user, onNavigateToTarget }) {
                 <div
                   key={notif.id}
                   className={`inbox-row${notif.read ? '' : ' unread'}${isClickable ? ' clickable' : ''}`}
-                  onClick={isClickable ? () => handleClickRow(notif) : undefined}
-                  role={isClickable ? 'button' : undefined}
-                  tabIndex={isClickable ? 0 : undefined}
-                  onKeyDown={isClickable ? (e) => e.key === 'Enter' && handleClickRow(notif) : undefined}
                 >
                   <div className="inbox-row-bar" />
                   <div className="inbox-row-content">
@@ -91,9 +97,20 @@ function InboxDrawer({ isOpen, onClose, user, onNavigateToTarget }) {
                       <span className="inbox-row-time">{formatTime(notif.timestamp)}</span>
                       {!notif.read && <span className="inbox-row-dot" />}
                     </div>
-                    <div className="inbox-row-msg">{notif.message}</div>
+                    <div
+                      className={`inbox-row-msg${expandedId === notif.id ? ' expanded' : ''}`}
+                      onClick={() => setExpandedId(expandedId === notif.id ? null : notif.id)}
+                      title="Tap to expand"
+                    >
+                      {extractActionText(notif.message)}
+                    </div>
                     {isClickable && (
-                      <div className="inbox-row-cta">View action item</div>
+                      <button
+                        className="inbox-row-cta"
+                        onClick={() => handleClickRow(notif)}
+                      >
+                        View action item →
+                      </button>
                     )}
                   </div>
                 </div>

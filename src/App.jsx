@@ -2649,6 +2649,9 @@ function App() {
   const [targetPrograms, setTargetPrograms] = useState([])
   const [isTargetsLoading, setIsTargetsLoading] = useState(true)
   const [selectedTargetProgram, setSelectedTargetProgram] = useState(null)
+  const [pendingTargetNav, setPendingTargetNav] = useState(null) // { targetId, actionItemId } waiting for targetPrograms to load
+  const [targetDetailInitialTab, setTargetDetailInitialTab] = useState('info')
+  const [targetDetailFocusItemId, setTargetDetailFocusItemId] = useState(null)
   const [isTargetFormOpen, setIsTargetFormOpen] = useState(false)
   const [editingTarget, setEditingTarget] = useState(null)
   const [targetsSport, setTargetsSport] = useState('basketball') // which sport we're viewing targets for
@@ -2848,6 +2851,19 @@ function App() {
     })
     return () => unsubscribe()
   }, [activeTab, targetsSport])
+
+  // Open a pending inbox navigation once targetPrograms has loaded
+  useEffect(() => {
+    if (!pendingTargetNav || isTargetsLoading) return
+    const target = targetPrograms.find(t => t.id === pendingTargetNav.targetId)
+    if (target) {
+      setSelectedTargetProgram(target)
+      setTargetDetailInitialTab('actions')
+      setTargetDetailFocusItemId(pendingTargetNav.actionItemId || null)
+    }
+    // Clear regardless — if list is loaded and target isn't there, it was deleted
+    setPendingTargetNav(null)
+  }, [targetPrograms, isTargetsLoading, pendingTargetNav])
 
 
   // Subscribe to all contract details for the current sport (auth-gated)
@@ -4761,13 +4777,15 @@ function App() {
               target={selectedTargetProgram}
               sport={targetsSport}
               isOpen={!!selectedTargetProgram}
-              onClose={() => setSelectedTargetProgram(null)}
+              onClose={() => { setSelectedTargetProgram(null); setTargetDetailInitialTab('info'); setTargetDetailFocusItemId(null) }}
               isUserAllowed={isUserAllowed}
               user={user}
-              onEdit={(t) => { setSelectedTargetProgram(null); openEditTargetForm(t) }}
-              onDelete={(id) => { setSelectedTargetProgram(null); handleDeleteTargetProgram(id) }}
+              onEdit={(t) => { setSelectedTargetProgram(null); setTargetDetailInitialTab('info'); setTargetDetailFocusItemId(null); openEditTargetForm(t) }}
+              onDelete={(id) => { setSelectedTargetProgram(null); setTargetDetailInitialTab('info'); setTargetDetailFocusItemId(null); handleDeleteTargetProgram(id) }}
               onStatusChange={handleUpdateTargetStatus}
               allowedUsers={allowedUsers}
+              initialTab={targetDetailInitialTab}
+              focusActionItemId={targetDetailFocusItemId}
             />
 
               </>
@@ -5465,11 +5483,19 @@ function App() {
         isOpen={isInboxOpen}
         onClose={() => setIsInboxOpen(false)}
         user={user}
-        onNavigateToTarget={({ targetId, sport: notifSport }) => {
+        onNavigateToTarget={({ targetId, sport: notifSport, actionItemId }) => {
+          const sport = notifSport || targetsSport
           setActiveTab('targets')
-          if (notifSport && notifSport !== targetsSport) setTargetsSport(notifSport)
+          if (sport !== targetsSport) setTargetsSport(sport)
           const target = targetPrograms.find(t => t.id === targetId)
-          if (target) setSelectedTargetProgram(target)
+          if (target) {
+            setSelectedTargetProgram(target)
+            setTargetDetailInitialTab('actions')
+            setTargetDetailFocusItemId(actionItemId || null)
+          } else {
+            // List not yet loaded for this sport — remember and open when it arrives
+            setPendingTargetNav({ targetId, actionItemId: actionItemId || null })
+          }
         }}
       />
 

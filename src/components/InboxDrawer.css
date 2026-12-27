@@ -185,20 +185,8 @@
   border-bottom: none;
 }
 
-.inbox-row.clickable {
-  cursor: pointer;
-}
-
 .inbox-row.clickable:hover {
-  background: #131313;
-}
-
-.inbox-row.clickable:hover .inbox-row-cta {
-  color: #E500A4;
-}
-
-.inbox-row.clickable:active {
-  background: #0e0e0e;
+  background: #0f0f0f;
 }
 
 /* Left accent bar */
@@ -252,8 +240,8 @@
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: #444444;
-  border: 1px solid #222222;
+  color: #888888;
+  border: 1px solid #2e2e2e;
   padding: 1px 6px;
   white-space: nowrap;
   overflow: hidden;
@@ -267,7 +255,7 @@
   font-size: 0.58rem;
   letter-spacing: 0.05em;
   text-transform: uppercase;
-  color: #333333;
+  color: #777777;
   margin-left: auto;
   flex-shrink: 0;
   padding-left: 4px;
@@ -284,18 +272,25 @@
 .inbox-row-msg {
   font-family: 'adidas FG Compressed', 'Barlow Condensed', 'Arial Narrow', sans-serif;
   font-size: 0.8rem;
-  color: #888888;
+  color: #aaaaaa;
   line-height: 1.4;
   letter-spacing: 0.02em;
-  margin-bottom: 6px;
+  margin-bottom: 8px;
   overflow: hidden;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
+  cursor: pointer;
+  transition: color 120ms;
+}
+
+.inbox-row-msg.expanded {
+  -webkit-line-clamp: unset;
+  display: block;
 }
 
 .inbox-row.unread .inbox-row-msg {
-  color: #cccccc;
+  color: #dddddd;
 }
 
 .inbox-row-cta {
@@ -304,8 +299,16 @@
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: #333333;
+  color: #666666;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
   transition: color 160ms;
+}
+
+.inbox-row-cta:hover {
+  color: #E500A4;
 }
 
 /* ── Footer ── */
@@ -324,7 +327,7 @@
   font-size: 0.6rem;
   text-transform: uppercase;
   letter-spacing: 0.12em;
-  color: #333333;
+  color: #888888;
 }
 
 .inbox-mark-all-btn {
