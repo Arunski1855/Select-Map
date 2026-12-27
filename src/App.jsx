@@ -648,6 +648,8 @@ function AdminPanel({ isOpen, onClose, allowedUsers }) {
                     <thead>
                       <tr>
                         <th>School</th>
+                        <th>Gender</th>
+                        <th>Location</th>
                         <th>Type</th>
                         <th>Was</th>
                         <th>New Tier</th>
@@ -657,9 +659,12 @@ function AdminPanel({ isOpen, onClose, allowedUsers }) {
                       {migrationRecords.map(r => {
                         const key = `${r.fbPath}/${r.id}`
                         const val = migrationAssignments[key] ?? r.suggestedTier
+                        const location = [r.city, r.state].filter(Boolean).join(', ')
                         return (
                           <tr key={key} className={!val ? 'migration-row-unset' : ''}>
                             <td className="migration-name">{r.name}</td>
+                            <td className="migration-gender">{r.gender || <span className="migration-empty">—</span>}</td>
+                            <td className="migration-location">{location || <span className="migration-empty">—</span>}</td>
                             <td className="migration-kind">{r.kind}</td>
                             <td className="migration-was">{r.currentTier || <span className="migration-empty">—</span>}</td>
                             <td>

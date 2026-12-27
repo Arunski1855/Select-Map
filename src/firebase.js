@@ -914,19 +914,29 @@ export const getBasketballTierMigrationPreview = async () => {
   const records = []
   let archivedExcluded = 0
 
-  const scan = (snap, kind, fbPath) => {
+  // useOverrides: true for programs (name-based S-Tier/exclusion rules apply)
+  //               false for targets (auto-map only — overrides were decided for programs)
+  const scan = (snap, kind, fbPath, useOverrides) => {
     if (!snap.exists()) return
     for (const [id, record] of Object.entries(snap.val())) {
       if (record.isArchived) { archivedExcluded++; continue }
       if (record.isSelect === false) continue // not a Select program
       const currentTier = record.level || ''
       if (BASKETBALL_NEW_TIERS.includes(currentTier)) continue // already migrated
-      const override = getBasketballSchoolOverride(record.name, record.gender)
-      if (override === null) continue // explicitly non-Select
-      const suggestedTier = override !== undefined ? override : (BASKETBALL_TIER_AUTO_MAP[currentTier] || '')
+      let suggestedTier
+      if (useOverrides) {
+        const override = getBasketballSchoolOverride(record.name, record.gender)
+        if (override === null) continue // explicitly non-Select (programs only)
+        suggestedTier = override !== undefined ? override : (BASKETBALL_TIER_AUTO_MAP[currentTier] || '')
+      } else {
+        suggestedTier = BASKETBALL_TIER_AUTO_MAP[currentTier] || ''
+      }
       records.push({
         id,
         name: record.name || id,
+        gender: record.gender || '',
+        city: record.city || '',
+        state: record.state || '',
         kind,
         fbPath,
         currentTier,
@@ -935,8 +945,8 @@ export const getBasketballTierMigrationPreview = async () => {
     }
   }
 
-  scan(progSnap, 'program', 'programs/basketball')
-  scan(targSnap, 'target', 'targetPrograms/basketball')
+  scan(progSnap, 'program', 'programs/basketball', true)
+  scan(targSnap, 'target', 'targetPrograms/basketball', false)
   return { records, archivedExcluded }
 }
 
