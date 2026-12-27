@@ -866,8 +866,8 @@ export const markAllNotificationsRead = async (email, notifIds) => {
 }
 
 // Basketball tier migration (admin, basketball only)
-// Known automatic mappings — others (Bronze, blank) require a manual choice
-const BASKETBALL_TIER_AUTO_MAP = { Gold: 'Stripes', Silver: 'Regional' }
+// Known automatic mappings — schools with no tier still require a manual choice
+const BASKETBALL_TIER_AUTO_MAP = { Gold: 'Stripes', Silver: 'Regional', Bronze: 'Regional' }
 const BASKETBALL_NEW_TIERS = ['Sel3ct', 'Stripes', 'Regional']
 
 // Returns records that need attention: auto-mapped ones pre-filled, others left blank.

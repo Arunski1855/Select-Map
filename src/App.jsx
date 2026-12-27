@@ -621,7 +621,7 @@ function AdminPanel({ isOpen, onClose, allowedUsers }) {
         <div className="admin-migration-section">
           <h3>Update Basketball Tiers</h3>
           <p className="admin-description">
-            Sets each school's new tier. Gold and Silver are pre-filled; Bronze and unset schools need a pick. Archived records excluded. Football is not affected.
+            Sets each school's new tier. Gold → Stripes, Silver → Regional, Bronze → Regional are pre-filled. Schools with no tier need a pick. Archived records excluded. Football is not affected.
           </p>
 
           {migrationState === 'idle' && (
