@@ -799,6 +799,20 @@ function AddTargetForm({ isOpen, onClose, onAdd, onEdit, sport, editTarget, user
                 </div>
               </div>
 
+              {/* Visual status pills */}
+              <div className="target-status-pills">
+                {PIPELINE_STATUSES.map(s => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    className={`target-status-pill${formData.status === s.id ? ' active' : ''}`}
+                    onClick={() => setFormData(p => ({ ...p, status: s.id }))}
+                  >
+                    {s.label}
+                  </button>
+                ))}
+              </div>
+
               <div className="form-row two-col">
                 <div className="form-group">
                   <label>Priority</label>
