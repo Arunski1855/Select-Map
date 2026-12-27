@@ -724,6 +724,82 @@ function AddTargetForm({ isOpen, onClose, onAdd, onEdit, sport, editTarget, user
           </div>
           )}
 
+          {activeSection === 'contact' && (
+            <div className="form-section">
+              <div className="form-row">
+                <div className="form-group">
+                  <label>Head Coach</label>
+                  <input
+                    type="text"
+                    name="headCoach"
+                    value={formData.headCoach}
+                    onChange={handleInputChange}
+                    placeholder="e.g., Steve Smith"
+                  />
+                </div>
+              </div>
+
+              <div className="form-row two-col">
+                <div className="form-group">
+                  <label>Contact Email</label>
+                  <input
+                    type="email"
+                    name="contactEmail"
+                    value={formData.contactEmail}
+                    onChange={handleInputChange}
+                    placeholder="coach@school.edu"
+                  />
+                </div>
+                <div className="form-group">
+                  <label>Contact Phone</label>
+                  <input
+                    type="tel"
+                    name="contactPhone"
+                    value={formData.contactPhone}
+                    onChange={handleInputChange}
+                    placeholder="555-123-4567"
+                  />
+                </div>
+              </div>
+
+              <div className="form-row two-col">
+                <div className="form-group">
+                  <label>Twitter/X</label>
+                  <input
+                    type="text"
+                    name="twitter"
+                    value={formData.twitter}
+                    onChange={handleInputChange}
+                    placeholder="@handle"
+                  />
+                </div>
+                <div className="form-group">
+                  <label>Instagram</label>
+                  <input
+                    type="text"
+                    name="instagram"
+                    value={formData.instagram}
+                    onChange={handleInputChange}
+                    placeholder="@handle"
+                  />
+                </div>
+              </div>
+
+              <div className="form-row">
+                <div className="form-group">
+                  <label>Website</label>
+                  <input
+                    type="url"
+                    name="website"
+                    value={formData.website}
+                    onChange={handleInputChange}
+                    placeholder="https://..."
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+
           {activeSection === 'specs' && (
             <div className="form-section">
               <div className="form-row two-col">
