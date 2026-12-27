@@ -18,8 +18,8 @@ function formatPhone(phone) {
   return phone
 }
 
-function TargetDetailPanel({ target, sport, isOpen, onClose, isUserAllowed, user, onEdit, onDelete, onStatusChange, allowedUsers }) {
-  const [activeTab, setActiveTab] = useState('info')
+function TargetDetailPanel({ target, sport, isOpen, onClose, isUserAllowed, user, onEdit, onDelete, onStatusChange, allowedUsers, initialTab, focusActionItemId, onConvert, onConvertNotSelect }) {
+  const [activeTab, setActiveTab] = useState(initialTab || 'info')
   const [notes, setNotes] = useState([])
   const [newNote, setNewNote] = useState('')
   const [noteLoading, setNoteLoading] = useState(false)
@@ -45,13 +45,13 @@ function TargetDetailPanel({ target, sport, isOpen, onClose, isUserAllowed, user
   }, [target?.id, sport])
 
   useEffect(() => {
-    setActiveTab('info')
+    setActiveTab(initialTab || 'info')
     setSheetHeight(null)
     setNotes([])
     setNewNote('')
     setRankingMetrics([])
     setNewRanking('')
-  }, [target?.id])
+  }, [target?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!isOpen) setSheetHeight(null)
@@ -190,6 +190,9 @@ function TargetDetailPanel({ target, sport, isOpen, onClose, isUserAllowed, user
               {target.region}
             </span>
           )}
+          {target.allSchoolLead && (
+            <span className="tdp-badge tdp-badge-allschool">ALL-SCHOOL LEAD</span>
+          )}
         </div>
 
         {/* Quick status select */}
@@ -252,6 +255,12 @@ function TargetDetailPanel({ target, sport, isOpen, onClose, isUserAllowed, user
               <div className="tdp-actions">
                 <button className="tdp-edit-btn" onClick={() => onEdit(target)}>Edit</button>
                 <button className="tdp-delete-btn" onClick={() => onDelete(target.id)}>Delete</button>
+                {target.status !== 'signed' && onConvert && (
+                  <button className="tdp-convert-btn" onClick={() => onConvert(target)}>✓ Select</button>
+                )}
+                {target.status !== 'signed' && onConvertNotSelect && (
+                  <button className="tdp-convert-btn tdp-convert-btn--noselect" onClick={() => onConvertNotSelect(target)}>✓ Signed</button>
+                )}
               </div>
             )}
           </div>
@@ -365,6 +374,7 @@ function TargetDetailPanel({ target, sport, isOpen, onClose, isUserAllowed, user
             user={user}
             allowedUsers={allowedUsers}
             isUserAllowed={isUserAllowed}
+            scrollToItemId={focusActionItemId}
           />
         )}
 

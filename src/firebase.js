@@ -191,12 +191,19 @@ export const onAuthChange = (callback) => {
 }
 
 // Allowed users functions
+// Returns array of { email, tabs?, key } objects; tabs absent = access to all tabs
 export const subscribeToAllowedUsers = (callback) => {
   const allowedRef = ref(database, 'allowedUsers')
   return onValue(allowedRef, (snapshot) => {
     const data = snapshot.val()
-    const emails = data ? Object.values(data).map(u => u.email.toLowerCase()) : []
-    callback(emails)
+    const users = data
+      ? Object.entries(data).map(([key, u]) => ({
+          key,
+          email: u.email.toLowerCase(),
+          tabs: u.tabs || null,
+        }))
+      : []
+    callback(users)
   }, (error) => {
     logger.error('Firebase allowedUsers error:', error)
     callback([])
@@ -212,6 +219,17 @@ export const addAllowedUser = async (email) => {
   // Also add to lookup table for security rules
   const lookupRef = ref(database, `allowedEmailLookup/${sanitizeEmailForKey(normalizedEmail)}`)
   await set(lookupRef, { email: normalizedEmail, addedAt: Date.now() })
+}
+
+// Grant or revoke access to a restricted tab for a user
+// tabs: array of tab ids the user may access (null = unrestricted = remove the field)
+export const updateUserTabAccess = async (userKey, tabs) => {
+  const tabsRef = ref(database, `allowedUsers/${userKey}/tabs`)
+  if (!tabs || tabs.length === 0) {
+    await remove(tabsRef)
+  } else {
+    await set(tabsRef, tabs)
+  }
 }
 
 export const removeAllowedUser = async (email) => {
@@ -850,6 +868,106 @@ export const markAllNotificationsRead = async (email, notifIds) => {
   notifIds.forEach(id => { updates[`userNotifications/${key}/${id}/read`] = true })
   const dbRef = ref(database)
   await update(dbRef, updates)
+}
+
+// Basketball tier migration (admin, basketball only)
+// Known automatic mappings — schools with no tier still require a manual choice
+const BASKETBALL_TIER_AUTO_MAP = { Gold: 'Stripes', Silver: 'Regional', Bronze: 'Regional' }
+const BASKETBALL_NEW_TIERS = ['S-Tier', 'Stripes', 'Regional']
+
+// Returns the specific tier override for a school by name+gender, or:
+//   null      → exclude from migration (not a Select school)
+//   undefined → use the auto-map (no override)
+function getBasketballSchoolOverride(name, gender) {
+  if (!name) return undefined
+  const n = name.toLowerCase()
+  const g = (gender || 'Boys').toLowerCase()
+
+  // Not Select — exclude from migration (belt+suspenders alongside isSelect===false)
+  if (n.includes('pace') && (n.includes('monsignor') || n.includes('pace high'))) return null
+  if (n.includes('brewster')) return null
+  if (n.includes("st. joe") || n.includes("st joe") || n.includes('metuchen')) return null
+
+  // S-Tier by name
+  if (n.includes('prolific')) return 'S-Tier'
+  if (n.includes('spire') && !n.includes('international') && g === 'boys') return 'S-Tier'
+  if (n.includes('columbus')) return 'S-Tier'
+  if (n.includes('dme')) return 'S-Tier'          // both boys and girls DME
+  if (n.includes('sunrise christian')) return 'S-Tier'
+
+  // Blank schools with known regional mapping
+  if (n.includes('spalding')) return 'Regional'
+  if ((n.includes('spire') && n.includes('international')) || (n.includes('spire') && g === 'girls')) return 'Regional'
+  if (n.includes('st francis') || n.includes('st. francis')) return 'Regional'
+
+  // Blank school with Stripes mapping
+  if (n.includes('academy of central florida') || n.includes('central florida')) return 'Stripes'
+
+  return undefined // use auto-map
+}
+
+// Returns records that need attention: auto-mapped ones pre-filled, others left blank.
+// Active programs only (isArchived !== true). Targets included as-is (no archive flag).
+// Non-Select programs (isSelect===false) are excluded.
+export const getBasketballTierMigrationPreview = async () => {
+  const { get } = await import('firebase/database')
+  const [progSnap, targSnap] = await Promise.all([
+    get(ref(database, 'programs/basketball')),
+    get(ref(database, 'targetPrograms/basketball')),
+  ])
+
+  const records = []
+  let archivedExcluded = 0
+
+  // useOverrides: true for programs (name-based S-Tier/exclusion rules apply)
+  //               false for targets (auto-map only — overrides were decided for programs)
+  const scan = (snap, kind, fbPath, useOverrides) => {
+    if (!snap.exists()) return
+    for (const [id, record] of Object.entries(snap.val())) {
+      if (record.isArchived) { archivedExcluded++; continue }
+      if (record.isSelect === false) continue // not a Select program
+      const currentTier = record.level || ''
+      if (BASKETBALL_NEW_TIERS.includes(currentTier)) continue // already migrated
+      let suggestedTier
+      if (useOverrides) {
+        const override = getBasketballSchoolOverride(record.name, record.gender)
+        if (override === null) continue // explicitly non-Select (programs only)
+        suggestedTier = override !== undefined ? override : (BASKETBALL_TIER_AUTO_MAP[currentTier] || '')
+      } else {
+        suggestedTier = BASKETBALL_TIER_AUTO_MAP[currentTier] || ''
+      }
+      records.push({
+        id,
+        name: record.name || id,
+        gender: record.gender || '',
+        city: record.city || '',
+        state: record.state || '',
+        kind,
+        fbPath,
+        currentTier,
+        suggestedTier,
+      })
+    }
+  }
+
+  scan(progSnap, 'program', 'programs/basketball', true)
+  scan(targSnap, 'target', 'targetPrograms/basketball', false)
+  return { records, archivedExcluded }
+}
+
+// assignments: { '<fbPath>/<id>': newTier } — only records with a non-empty tier
+export const executeBasketballTierMigration = async (assignments) => {
+  const updates = {}
+  for (const [path, tier] of Object.entries(assignments)) {
+    if (tier && BASKETBALL_NEW_TIERS.includes(tier)) {
+      updates[`${path}/level`] = tier
+    }
+  }
+  if (Object.keys(updates).length > 0) {
+    const dbRef = ref(database)
+    await update(dbRef, updates)
+  }
+  return Object.keys(updates).length
 }
 
 export { database, auth, sanitizeEmailForKey }

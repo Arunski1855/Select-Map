@@ -2,9 +2,8 @@ import React, { useEffect, useState, useCallback } from 'react'
 import { subscribeToUserNotifications, markNotificationRead, markAllNotificationsRead } from '../firebase'
 import './InboxDrawer.css'
 
-function InboxDrawer({ isOpen, onClose, user }) {
+function InboxDrawer({ isOpen, onClose, user, onNavigateToTarget }) {
   const [notifications, setNotifications] = useState([])
-  const [dismissingId, setDismissingId] = useState(null)
 
   useEffect(() => {
     if (!user?.email) return
@@ -15,16 +14,11 @@ function InboxDrawer({ isOpen, onClose, user }) {
   const unread = notifications.filter(n => !n.read)
   const unreadCount = unread.length
 
-  const handleDismissTop = useCallback(async () => {
-    if (!user?.email || unread.length === 0) return
-    const top = unread[0]
-    setDismissingId(top.id)
-    setTimeout(async () => {
-      try { await markNotificationRead(user.email, top.id) }
-      catch (err) { console.error(err) }
-      setDismissingId(null)
-    }, 300)
-  }, [user?.email, unread])
+  const handleMarkRead = useCallback(async (notif) => {
+    if (!user?.email || notif.read) return
+    try { await markNotificationRead(user.email, notif.id) }
+    catch (err) { console.error(err) }
+  }, [user?.email])
 
   const handleMarkAllRead = async () => {
     if (!user?.email || unreadCount === 0) return
@@ -32,92 +26,115 @@ function InboxDrawer({ isOpen, onClose, user }) {
     catch (err) { console.error(err) }
   }
 
-  // Show up to 4 stacked cards (unread first, then read)
-  const stackItems = [...unread, ...notifications.filter(n => n.read)].slice(0, 4)
+  const handleClickRow = useCallback(async (notif) => {
+    await handleMarkRead(notif)
+    if (notif.targetId && onNavigateToTarget) {
+      onNavigateToTarget({ targetId: notif.targetId, sport: notif.sport, actionItemId: notif.actionItemId })
+      onClose()
+    }
+  }, [handleMarkRead, onNavigateToTarget, onClose])
+
+  const formatTime = (ts) => {
+    if (!ts) return ''
+    const d = new Date(ts)
+    const diff = Date.now() - ts
+    if (diff < 60000) return 'now'
+    if (diff < 3600000) return `${Math.floor(diff / 60000)}m ago`
+    if (diff < 86400000) return `${Math.floor(diff / 3600000)}h ago`
+    if (diff < 604800000) return d.toLocaleDateString('en-US', { weekday: 'short' })
+    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+  }
+
+  const sorted = [...unread, ...notifications.filter(n => n.read)]
+
+  // Pull just the quoted action text out of the standard message format:
+  // "X tagged you on an action item for Y: "Z""
+  // Falls back to the full message for older formats.
+  const extractActionText = (msg) => {
+    if (!msg) return ''
+    const match = msg.match(/:\s*"(.+)"$/)
+    return match ? match[1] : msg
+  }
 
   return (
     <>
       {isOpen && <div className="inbox-scrim" onClick={onClose} />}
-      <div className={`inbox-panel ${isOpen ? 'open' : ''}`}>
-        {/* SEL3CT header with magenta glow */}
+      <div className={`inbox-panel ${isOpen ? 'open' : ''}`} role="dialog" aria-label="Notifications">
+
         <div className="inbox-top">
-          <div className="inbox-eyebrow">ADI SEL3CT MAP · Notifications</div>
+          <div className="inbox-eyebrow">ADI SEL3CT MAP · NOTIFICATIONS</div>
           <div className="inbox-hed">
-            INBOX <span className="inbox-hed-count">{unreadCount}</span>
+            INBOX
+            {unreadCount > 0 && <span className="inbox-hed-count">{unreadCount}</span>}
           </div>
-          <button className="inbox-close-btn" onClick={onClose}>&times;</button>
+          <button className="inbox-close-btn" onClick={onClose} aria-label="Close">&times;</button>
         </div>
 
-        {/* Stacked notification cards */}
-        <div className="notif-stage">
-          {stackItems.length === 0 ? (
+        <div className="inbox-list">
+          {sorted.length === 0 ? (
             <div className="inbox-empty">
+              <div className="inbox-empty-icon">✓</div>
               <p>All caught up.</p>
             </div>
           ) : (
-            <>
-              {/* Ghost layers so the depth stack always shows, even with 1 card */}
-              {stackItems.length < 3 && <div className="notif-card notif-ghost" data-depth="2" />}
-              {stackItems.length < 2 && <div className="notif-card notif-ghost" data-depth="1" />}
-              {stackItems.map((notif, i) => (
+            sorted.map((notif) => {
+              const isClickable = !!(notif.targetId && onNavigateToTarget)
+              return (
                 <div
                   key={notif.id}
-                  className={`notif-card ${notif.id === dismissingId ? 'dismissing' : ''}`}
-                  data-depth={i}
+                  className={`inbox-row${notif.read ? '' : ' unread'}${isClickable ? ' clickable' : ''}`}
+                  onClick={isClickable ? () => handleClickRow(notif) : undefined}
+                  role={isClickable ? 'button' : undefined}
+                  tabIndex={isClickable ? 0 : undefined}
+                  onKeyDown={isClickable ? (e) => e.key === 'Enter' && handleClickRow(notif) : undefined}
                 >
-                  <div className="notif-from">
-                    <span className="notif-nameplate">{notif.fromUser?.split('@')[0] || 'Team'}</span>
-                    <span className="notif-verb">tagged you</span>
-                  </div>
-                  <div className="notif-text">{notif.message}</div>
-                  <div className="notif-foot">
-                    {notif.targetName && (
-                      <span className="notif-school">{notif.targetName}</span>
-                    )}
-                    <span className="notif-time">
-                      {notif.timestamp && new Date(notif.timestamp).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
-                    </span>
-                    {i === 0 && !notif.read && (
-                      <button className="notif-dismiss" onClick={handleDismissTop}>DISMISS</button>
+                  <div className="inbox-row-bar" />
+                  <div className="inbox-row-content">
+                    <div className="inbox-row-meta">
+                      <span className="inbox-row-sender">
+                        {notif.fromUser?.split('@')[0] || 'Team'}
+                      </span>
+                      {notif.targetName && (
+                        <span className="inbox-row-school">{notif.targetName}</span>
+                      )}
+                      <span className="inbox-row-time">{formatTime(notif.timestamp)}</span>
+                      {!notif.read && <span className="inbox-row-dot" />}
+                    </div>
+                    <div className="inbox-row-msg">
+                      {extractActionText(notif.message)}
+                    </div>
+                    {isClickable && (
+                      <div className="inbox-row-cta">View action item →</div>
                     )}
                   </div>
                 </div>
-              ))}
-            </>
+              )
+            })
           )}
         </div>
 
-        {/* Count label */}
-        {stackItems.length > 0 && (
-          <div className="stack-count">
-            {unreadCount > 0
-              ? `${unreadCount} unread notification${unreadCount !== 1 ? 's' : ''}`
-              : 'All caught up'}
-            {unreadCount > 1 && (
-              <button className="inbox-mark-all-btn" onClick={handleMarkAllRead}>Mark all read</button>
-            )}
-          </div>
-        )}
+        <div className="inbox-footer">
+          {unreadCount > 0 ? (
+            <>
+              <span className="inbox-footer-label">{unreadCount} unread</span>
+              <button className="inbox-mark-all-btn" onClick={handleMarkAllRead}>
+                Mark all read
+              </button>
+            </>
+          ) : (
+            <span className="inbox-footer-label">All caught up</span>
+          )}
+        </div>
 
-        {/* ADI SEL3CT ticker tape */}
         <div className="inbox-ticker">
           <div className="ticker-track">
-            <span className="t-word">ADI SEL3CT MAP</span>
-            <span className="t-pipe">|</span>
-            <span className="t-word">Tag Your Team</span>
-            <span className="t-pipe">|</span>
-            <span className="t-word">Basketball 2026</span>
-            <span className="t-pipe">|</span>
-            <span className="t-word">Action Items</span>
-            <span className="t-pipe">|</span>
-            <span className="t-word">ADI SEL3CT MAP</span>
-            <span className="t-pipe">|</span>
-            <span className="t-word">Tag Your Team</span>
-            <span className="t-pipe">|</span>
-            <span className="t-word">Basketball 2026</span>
-            <span className="t-pipe">|</span>
-            <span className="t-word">Action Items</span>
-            <span className="t-pipe">|</span>
+            {['ADI SEL3CT MAP', 'Tag Your Team', 'Basketball 2026', 'Action Items',
+              'ADI SEL3CT MAP', 'Tag Your Team', 'Basketball 2026', 'Action Items'].map((w, i) => (
+              <React.Fragment key={i}>
+                <span className="t-word">{w}</span>
+                <span className="t-pipe">|</span>
+              </React.Fragment>
+            ))}
           </div>
         </div>
       </div>

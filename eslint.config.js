@@ -36,6 +36,8 @@ export default [
         navigator: 'readonly',
         FileReader: 'readonly',
         Image: 'readonly',
+        atob: 'readonly',
+        Notification: 'readonly',
         // Vite globals
         import: 'readonly',
         // Build-time constant injected via vite.config.js define

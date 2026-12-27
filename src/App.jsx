@@ -1,6 +1,9 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import React from 'react'
-import { MapContainer, Marker, Popup, Tooltip, useMap } from 'react-leaflet'
+import { Card, CardHeader, CardContent } from './components/ui/card.jsx'
+import { FormField } from './components/ui/form-field.jsx'
+import JSZip from 'jszip'
+import { MapContainer, Marker, Popup, Tooltip, Polyline, useMap } from 'react-leaflet'
 import L from 'leaflet'
 import {
   subscribeToPrograms,
@@ -15,6 +18,7 @@ import {
   subscribeToAllowedUsers,
   addAllowedUser,
   removeAllowedUser,
+  updateUserTabAccess,
   addEvent,
   deleteEvent,
   editEvent,
@@ -54,6 +58,7 @@ import DetailPanel from './components/DetailPanel'
 import TargetDetailPanel from './components/TargetDetailPanel'
 import BackupPanel from './components/BackupPanel'
 import InboxDrawer from './components/InboxDrawer'
+import PushAlertSetup from './components/PushAlertSetup'
 import ToastContainer from './components/ToastContainer'
 import { useToast } from './hooks/useToast'
 import { initAutoBackup, isBackupNeeded } from './utils/autoBackup'
@@ -77,11 +82,13 @@ const escapeHtml = (str) => {
 // Create custom icon for each program logo (cached to prevent unnecessary re-renders)
 const ICON_CACHE_MAX = 200
 const iconCache = new Map()
-const createLogoIcon = (logoUrl, name, useContain = false, contractStatus = null, isSelect = true, yearsRemaining = null, contractTier = null) => {
-  const cacheKey = `${logoUrl}|${name}|${useContain}|${contractStatus}|${isSelect}|${yearsRemaining}|${contractTier}`
+const createLogoIcon = (logoUrl, name, useContain = false, contractStatus = null, isSelect = true, yearsRemaining = null, contractTier = null, levelTier = null, onboarding2027 = false) => {
+  const cacheKey = `${logoUrl}|${name}|${useContain}|${contractStatus}|${isSelect}|${yearsRemaining}|${contractTier}|${levelTier}|${onboarding2027}`
   if (iconCache.has(cacheKey)) return iconCache.get(cacheKey)
   const statusClass = contractStatus ? ` contract-marker-${contractStatus}` : ''
   const eliteClass = isSelect === false ? ' elite-tier' : ''
+  const levelClass = levelTier ? ` tier-${levelTier.toLowerCase().replace(/\s+/g, '-')}` : ''
+  const onboardingClass = onboarding2027 ? ' onboarding-2027' : ''
   // Years remaining gradient class: 0=urgent, 1=warning, 2=caution, 3+=healthy
   let yearsClass = ''
   if (yearsRemaining !== null && contractStatus !== 'none') {
@@ -96,10 +103,11 @@ const createLogoIcon = (logoUrl, name, useContain = false, contractStatus = null
   const icon = L.divIcon({
     className: 'custom-logo-marker',
     html: `
-      <div class="logo-marker${useContain ? ' logo-contain' : ''}${statusClass}${yearsClass}${tierClass}${eliteClass}" title="${safeName}${isSelect === false ? ' (Elite)' : ''}">
+      <div class="logo-marker${useContain ? ' logo-contain' : ''}${statusClass}${yearsClass}${tierClass}${eliteClass}${levelClass}${onboardingClass}" title="${safeName}${isSelect === false ? ' (Elite)' : ''}${onboarding2027 ? ' · Onboarding 2027' : ''}">
         <img src="${escapeHtml(logoUrl)}" alt="${safeName}" />
         ${isSelect === false ? '<span class="elite-badge">E</span>' : ''}
         ${contractTier === 'premium' ? '<span class="tier-badge">★</span>' : ''}
+        ${onboarding2027 ? '<span class="onboarding-badge">\'27</span>' : ''}
       </div>
     `,
     iconSize: [28, 34],
@@ -131,7 +139,7 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
       onSuccess()
       onClose()
     } catch (err) {
-      setError(err.message.replace('Firebase: ', ''))
+      setError(err.message.replace('Firebase: ', '').replace(/\(auth\/[^)]+\)\.?/, '').trim())
     } finally {
       setLoading(false)
     }
@@ -140,41 +148,48 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
   if (!isOpen) return null
 
   return (
-    <div className="modal-overlay" onClick={(e) => { if (e.target === e.currentTarget) onClose() }}>
-      <div className="auth-modal" onClick={e => e.stopPropagation()}>
-        <button className="modal-close" onClick={onClose}>&times;</button>
-        <h2>Sign In</h2>
-
-        <form onSubmit={handleSubmit}>
-          <div className="form-group">
-            <label>Email</label>
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="your@email.com"
-              required
-            />
-          </div>
-          <div className="form-group">
-            <label>Password</label>
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Password"
-              required
-              minLength={6}
-            />
-          </div>
-
-          {error && <p className="error-message">{error}</p>}
-
-          <button type="submit" className="submit-btn" disabled={loading}>
-            {loading ? 'Please wait...' : 'Sign In'}
-          </button>
-        </form>
-
+    <div className="modal-overlay" onClick={onClose}>
+      <div className="auth-modal-wrap" onClick={e => e.stopPropagation()}>
+        <Card className="auth-card">
+          <CardHeader
+            titleAs="h2"
+            title="ADI SEL3CT"
+            description="Database access — sign in to continue"
+          />
+          <CardContent>
+            <form onSubmit={handleSubmit} className="auth-form">
+              <FormField label="Email" required error={null}>
+                <input
+                  type="email"
+                  className="auth-input"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="your@email.com"
+                  autoComplete="email"
+                />
+              </FormField>
+              <FormField label="Password" required error={error || null}>
+                <input
+                  type="password"
+                  className="auth-input"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                  autoComplete="current-password"
+                  minLength={6}
+                />
+              </FormField>
+              <button type="submit" className="auth-submit-btn" disabled={loading}>
+                {loading ? 'Signing in...' : 'Sign In'}
+              </button>
+            </form>
+          </CardContent>
+        </Card>
+        <button className="auth-close-btn" onClick={onClose} aria-label="Close">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+            <path d="M1 1l12 12M13 1L1 13" stroke="currentColor" strokeWidth="1.5" strokeLinecap="square"/>
+          </svg>
+        </button>
       </div>
     </div>
   )
@@ -185,14 +200,9 @@ function LoginRequiredOverlay({ onLoginClick, title = "Sign in required", messag
   return (
     <div className="login-required-overlay">
       <div className="login-required-content">
-        <div className="login-required-icon">
-          <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
-            <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
-          </svg>
-        </div>
-        <h3>{title}</h3>
-        <p>{message}</p>
+        <div className="login-required-eyebrow">ADI SEL3CT</div>
+        <h3 className="login-required-title">{title}</h3>
+        <p className="login-required-msg">{message}</p>
         <button className="login-required-btn" onClick={onLoginClick}>
           Sign In
         </button>
@@ -466,6 +476,54 @@ function AdminPanel({ isOpen, onClose, allowedUsers }) {
   const [error, setError] = useState('')
   const { toast } = useToast()
 
+  // Basketball tier migration state
+  const [migrationState, setMigrationState] = useState('idle') // idle | loading | preview | confirming | done | error
+  const [migrationRecords, setMigrationRecords] = useState([])
+  const [migrationArchivedCount, setMigrationArchivedCount] = useState(0)
+  const [migrationAssignments, setMigrationAssignments] = useState({})
+  const [migrationDoneCount, setMigrationDoneCount] = useState(0)
+  const [migrationError, setMigrationError] = useState('')
+
+  const handleMigrationPreview = async () => {
+    setMigrationState('loading')
+    setMigrationError('')
+    try {
+      const { getBasketballTierMigrationPreview } = await import('./firebase')
+      const { records, archivedExcluded } = await getBasketballTierMigrationPreview()
+      const assignments = {}
+      records.forEach(r => { assignments[`${r.fbPath}/${r.id}`] = r.suggestedTier })
+      setMigrationRecords(records)
+      setMigrationArchivedCount(archivedExcluded)
+      setMigrationAssignments(assignments)
+      setMigrationState('preview')
+    } catch (err) {
+      setMigrationError('Failed to load preview: ' + err.message)
+      setMigrationState('error')
+    }
+  }
+
+  const handleMigrationConfirm = async () => {
+    setMigrationState('confirming')
+    try {
+      const { executeBasketballTierMigration } = await import('./firebase')
+      const filtered = Object.fromEntries(Object.entries(migrationAssignments).filter(([, v]) => v))
+      const count = await executeBasketballTierMigration(filtered)
+      setMigrationDoneCount(count)
+      setMigrationState('done')
+      toast.success(`Updated ${count} basketball record${count !== 1 ? 's' : ''}.`)
+    } catch (err) {
+      setMigrationError('Migration failed: ' + err.message)
+      setMigrationState('error')
+    }
+  }
+
+  const handleMigrationReset = () => {
+    setMigrationState('idle')
+    setMigrationRecords([])
+    setMigrationAssignments({})
+    setMigrationError('')
+  }
+
   const handleAddUser = async (e) => {
     e.preventDefault()
     if (!newEmail.trim()) return
@@ -493,6 +551,19 @@ function AdminPanel({ isOpen, onClose, allowedUsers }) {
     }
   }
 
+  const handleToggle3ssb = async (userEntry) => {
+    try {
+      const currentTabs = Array.isArray(userEntry.tabs) ? userEntry.tabs : []
+      const has3ssb = currentTabs.includes('3ssb')
+      const nextTabs = has3ssb
+        ? currentTabs.filter(t => t !== '3ssb')
+        : [...currentTabs, '3ssb']
+      await updateUserTabAccess(userEntry.key, nextTabs)
+    } catch (err) {
+      toast.error('Failed to update tab access')
+    }
+  }
+
   if (!isOpen) return null
 
   return (
@@ -501,7 +572,7 @@ function AdminPanel({ isOpen, onClose, allowedUsers }) {
         <button className="modal-close" onClick={onClose}>&times;</button>
         <h2>Manage Authorized Users</h2>
         <p className="admin-description">
-          Only users on this list can add, edit, or remove programs.
+          Only users on this list can add, edit, or remove programs. Toggle <strong>3SSB</strong> to grant access to the 3 Stripe Summer Basketball tab.
         </p>
 
         <form onSubmit={handleAddUser} className="add-user-form">
@@ -525,15 +596,127 @@ function AdminPanel({ isOpen, onClose, allowedUsers }) {
             <p className="no-users">No users added yet. Add your email first!</p>
           ) : (
             <ul>
-              {allowedUsers.map(email => (
-                <li key={email}>
-                  <span>{email}</span>
-                  <button onClick={() => handleRemoveUser(email)} className="remove-user-btn">
-                    Remove
-                  </button>
-                </li>
-              ))}
+              {allowedUsers.map(u => {
+                const has3ssb = Array.isArray(u.tabs) && u.tabs.includes('3ssb')
+                return (
+                  <li key={u.email} className="admin-user-row">
+                    <span className="admin-user-email">{u.email}</span>
+                    <button
+                      className={`admin-tab-badge${has3ssb ? ' admin-tab-badge--on' : ''}`}
+                      onClick={() => handleToggle3ssb(u)}
+                      title={has3ssb ? 'Revoke 3SSB access' : 'Grant 3SSB access'}
+                    >
+                      3SSB
+                    </button>
+                    <button onClick={() => handleRemoveUser(u.email)} className="remove-user-btn">
+                      Remove
+                    </button>
+                  </li>
+                )
+              })}
             </ul>
+          )}
+        </div>
+
+        <div className="admin-migration-section">
+          <h3>Update Basketball Tiers</h3>
+          <p className="admin-description">
+            Sets each school's tier. S-Tier schools are pre-filled by name; Gold → Stripes; Silver and Bronze → Regional. Schools not shown are already on the new tiers. Archived records excluded. Football is not affected.
+          </p>
+
+          {migrationState === 'idle' && (
+            <button className="migration-preview-btn" onClick={handleMigrationPreview}>
+              Preview Schools
+            </button>
+          )}
+
+          {migrationState === 'loading' && (
+            <p className="migration-status">Loading…</p>
+          )}
+
+          {(migrationState === 'preview' || migrationState === 'confirming') && (
+            <div className="migration-preview">
+              {migrationRecords.length === 0 ? (
+                <p className="migration-status">All records already on new tiers.</p>
+              ) : (
+                <>
+                  <p className="migration-count">
+                    {migrationRecords.length} record{migrationRecords.length !== 1 ? 's' : ''} to review
+                    {migrationArchivedCount > 0 && <span className="migration-archived-note"> · {migrationArchivedCount} archived excluded</span>}
+                  </p>
+                  <table className="migration-table">
+                    <thead>
+                      <tr>
+                        <th>School</th>
+                        <th>Gender</th>
+                        <th>Location</th>
+                        <th>Type</th>
+                        <th>Was</th>
+                        <th>New Tier</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {migrationRecords.map(r => {
+                        const key = `${r.fbPath}/${r.id}`
+                        const val = migrationAssignments[key] ?? r.suggestedTier
+                        const location = [r.city, r.state].filter(Boolean).join(', ')
+                        return (
+                          <tr key={key} className={!val ? 'migration-row-unset' : ''}>
+                            <td className="migration-name">{r.name}</td>
+                            <td className="migration-gender">{r.gender || <span className="migration-empty">—</span>}</td>
+                            <td className="migration-location">{location || <span className="migration-empty">—</span>}</td>
+                            <td className="migration-kind">{r.kind}</td>
+                            <td className="migration-was">{r.currentTier || <span className="migration-empty">—</span>}</td>
+                            <td>
+                              <select
+                                className="migration-tier-select"
+                                value={val}
+                                onChange={e => setMigrationAssignments(prev => ({ ...prev, [key]: e.target.value }))}
+                                disabled={migrationState === 'confirming'}
+                              >
+                                <option value="">— skip —</option>
+                                <option value="S-Tier">S-Tier</option>
+                                <option value="Stripes">Stripes</option>
+                                <option value="Regional">Regional</option>
+                              </select>
+                            </td>
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                  </table>
+                </>
+              )}
+
+              <div className="migration-actions">
+                {migrationRecords.length > 0 && (
+                  <button
+                    className="migration-confirm-btn"
+                    onClick={handleMigrationConfirm}
+                    disabled={migrationState === 'confirming'}
+                  >
+                    {migrationState === 'confirming' ? 'Updating…' : `Confirm & Update (${Object.values(migrationAssignments).filter(Boolean).length})`}
+                  </button>
+                )}
+                <button className="migration-cancel-btn" onClick={handleMigrationReset}>
+                  {migrationRecords.length === 0 ? 'Dismiss' : 'Cancel'}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {migrationState === 'done' && (
+            <div className="migration-done">
+              <p>✓ Updated {migrationDoneCount} record{migrationDoneCount !== 1 ? 's' : ''}.</p>
+              <button className="migration-cancel-btn" onClick={handleMigrationReset}>Dismiss</button>
+            </div>
+          )}
+
+          {migrationState === 'error' && (
+            <div className="migration-error">
+              <p>{migrationError}</p>
+              <button className="migration-cancel-btn" onClick={handleMigrationReset}>Retry</button>
+            </div>
           )}
         </div>
       </div>
@@ -1038,7 +1221,7 @@ function ReportsModal({ isOpen, onClose, programs, events, sport, allContractDet
     setProgramPage(0)
   }
 
-  const currentYear = new Date().getFullYear()
+  const currentYear = new Date().getFullYear() + 1
 
   const getContractStatus = (programId) => {
     const contract = allContractDetails[programId]
@@ -1056,8 +1239,8 @@ function ReportsModal({ isOpen, onClose, programs, events, sport, allContractDet
       case 'location': return `${item.state || ''},${item.city || ''}`
       case 'region': return item.region || ''
       case 'level': {
-        const levelOrder = { 'Gold': 0, 'Silver': 1, 'Bronze': 2, 'Regional': 3 }
-        return levelOrder[item.level] ?? 4
+        const levelOrder = { 'S-Tier': 0, 'Stripes': 1, 'Regional': 2, 'Gold': 3, 'Silver': 4, 'Bronze': 5 }
+        return levelOrder[item.level] ?? 6
       }
       case 'conference': return item.conference || ''
       case 'coach': return item.headCoach || ''
@@ -1203,7 +1386,7 @@ function ReportsModal({ isOpen, onClose, programs, events, sport, allContractDet
 
               <h3>Programs by Level</h3>
               <div className="report-level-breakdown">
-                {['Gold', 'Silver', 'Bronze', 'Regional'].map(level => {
+                {['S-Tier', 'Stripes', 'Regional', 'Gold', 'Silver', 'Bronze'].map(level => {
                   const count = filtered.filter(p => p.level === level).length
                   if (count === 0) return null
                   return (
@@ -1742,20 +1925,45 @@ function BulkEditModal({ isOpen, onClose, programs, onSave, onDelete, sport }) {
 }
 
 // Contract Dashboard Modal Component
-function ContractDashboard({ isOpen, onClose, programs, allContractDetails, sport }) {
+function ContractDashboard({ isOpen, onClose, programs, allContractDetails, sport, onUpdateContract, user }) {
   const [sortCol, setSortCol] = useState('name')
   const [sortDir, setSortDir] = useState('asc')
   const [filterStatus, setFilterStatus] = useState('all') // 'all', 'expiring', 'active', 'none'
+  const [editingCell, setEditingCell] = useState(null) // { programId, field }
+  const [editValue, setEditValue] = useState('')
+  const [savingId, setSavingId] = useState(null)
 
   if (!isOpen) return null
 
-  const currentYear = new Date().getFullYear()
+  const currentYear = new Date().getFullYear() + 1
+
+  const startEdit = (programId, field, currentVal) => {
+    setEditingCell({ programId, field })
+    setEditValue(currentVal || '')
+  }
+
+  const commitEdit = async (programId, field) => {
+    if (!onUpdateContract) return
+    setSavingId(programId)
+    const existing = allContractDetails[programId] || {}
+    await onUpdateContract(programId, { ...existing, [field]: editValue })
+    setSavingId(null)
+    setEditingCell(null)
+  }
+
+  const toggleExpiring = async (programId, currentlyExpiring) => {
+    if (!onUpdateContract) return
+    setSavingId(programId)
+    const existing = allContractDetails[programId] || {}
+    await onUpdateContract(programId, { ...existing, [`contractExpiring${currentYear}`]: !currentlyExpiring })
+    setSavingId(null)
+  }
 
   const getContractStatus = (contract) => {
     if (!contract) return 'none'
     const termYears = contract.term?.match(/\b(20\d{2})\b/g)?.map(Number) || []
     const termEndYear = termYears.length > 0 ? Math.max(...termYears) : null
-    const isExpiring = contract.contractExpiring2026 || termEndYear === currentYear
+    const isExpiring = contract.contractExpiring2027 || termEndYear === currentYear
     return isExpiring ? 'expiring' : 'active'
   }
 
@@ -1882,31 +2090,76 @@ function ContractDashboard({ isOpen, onClose, programs, allContractDetails, spor
               <tr>
                 <th className="cd-th sortable" onClick={() => handleSort('name')}>School <SortIcon col="name" /></th>
                 <th className="cd-th sortable" onClick={() => handleSort('region')}>Region <SortIcon col="region" /></th>
-                <th className="cd-th sortable" onClick={() => handleSort('term')}>Term <SortIcon col="term" /></th>
-                <th className="cd-th sortable" onClick={() => handleSort('travel')}>Travel Stipend <SortIcon col="travel" /></th>
-                <th className="cd-th sortable" onClick={() => handleSort('product')}>Product Allotment <SortIcon col="product" /></th>
-                <th className="cd-th">Incentive Structure</th>
+                <th className="cd-th sortable cd-th-editable" onClick={() => handleSort('term')}>Term <SortIcon col="term" /></th>
+                <th className="cd-th sortable cd-th-editable" onClick={() => handleSort('travel')}>Travel Stipend <SortIcon col="travel" /></th>
+                <th className="cd-th sortable cd-th-editable" onClick={() => handleSort('product')}>Product Allotment <SortIcon col="product" /></th>
+                <th className="cd-th">Incentive</th>
                 <th className="cd-th sortable" onClick={() => handleSort('status')}>Status <SortIcon col="status" /></th>
+                {user && <th className="cd-th cd-th-expiring">Expiring {currentYear}</th>}
               </tr>
             </thead>
             <tbody>
-              {rows.map(({ program, contract, status }) => (
-                <tr key={program.id} className={`cd-row cd-row-${status}`}>
+              {rows.map(({ program, contract, status }) => {
+                const isExpiring = contract?.[`contractExpiring${currentYear}`] || false
+                const isSaving = savingId === program.id
+
+                const EditableCell = ({ field, value, className }) => {
+                  const isEditing = editingCell?.programId === program.id && editingCell?.field === field
+                  if (!user) return <td className={`cd-td ${className || ''}`}>{value || '—'}</td>
+                  return (
+                    <td
+                      className={`cd-td cd-td-editable ${className || ''} ${isEditing ? 'cd-td-editing' : ''}`}
+                      onClick={() => !isEditing && startEdit(program.id, field, value)}
+                    >
+                      {isEditing ? (
+                        <input
+                          className="cd-inline-input"
+                          value={editValue}
+                          autoFocus
+                          onChange={e => setEditValue(e.target.value)}
+                          onBlur={() => commitEdit(program.id, field)}
+                          onKeyDown={e => {
+                            if (e.key === 'Enter') commitEdit(program.id, field)
+                            if (e.key === 'Escape') setEditingCell(null)
+                          }}
+                        />
+                      ) : (
+                        <span className="cd-cell-value">{value || <span className="cd-cell-empty">click to edit</span>}</span>
+                      )}
+                    </td>
+                  )
+                }
+
+                return (
+                <tr key={program.id} className={`cd-row cd-row-${status} ${isSaving ? 'cd-row-saving' : ''}`}>
                   <td className="cd-td cd-td-name">
                     {program.logo && <img src={program.logo} alt="" className="cd-logo" />}
                     <span>{program.name}</span>
                   </td>
                   <td className="cd-td">{program.region || '—'}</td>
-                  <td className="cd-td">{contract?.term || '—'}</td>
-                  <td className="cd-td">{contract?.travelStipend || '—'}</td>
-                  <td className="cd-td">{contract?.productAllotment || '—'}</td>
+                  <EditableCell field="term" value={contract?.term} />
+                  <EditableCell field="travelStipend" value={contract?.travelStipend} />
+                  <EditableCell field="productAllotment" value={contract?.productAllotment} />
                   <td className="cd-td cd-td-incentive">{contract?.incentiveStructure || '—'}</td>
                   <td className="cd-td">{statusLabel(status)}</td>
+                  {user && (
+                    <td className="cd-td cd-td-toggle">
+                      <button
+                        className={`cd-expiring-toggle ${isExpiring ? 'cd-expiring-on' : ''}`}
+                        onClick={() => toggleExpiring(program.id, isExpiring)}
+                        disabled={isSaving}
+                        title={isExpiring ? 'Mark as not expiring' : `Mark as expiring ${currentYear}`}
+                      >
+                        {isExpiring ? '✓' : '—'}
+                      </button>
+                    </td>
+                  )}
                 </tr>
-              ))}
+                )
+              })}
               {rows.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="cd-empty">No programs match the selected filter.</td>
+                  <td colSpan={user ? 8 : 7} className="cd-empty">No programs match the selected filter.</td>
                 </tr>
               )}
             </tbody>
@@ -2572,6 +2825,8 @@ function App() {
   // New state for features
   const [darkMode, setDarkMode] = useState(() => localStorage.getItem('darkMode') === 'true')
   const [searchQuery, setSearchQuery] = useState('')
+  const [searchFocused, setSearchFocused] = useState(false)
+  const [searchInputValue, setSearchInputValue] = useState('')
   const [selectedRegion, setSelectedRegion] = useState('all')
   const [user, setUser] = useState(null)
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false)
@@ -2580,6 +2835,7 @@ function App() {
   const [isAdminPanelOpen, setIsAdminPanelOpen] = useState(false)
   const [isBackupPanelOpen, setIsBackupPanelOpen] = useState(false)
   const [isInboxOpen, setIsInboxOpen] = useState(false)
+  const [isPushSetupOpen, setIsPushSetupOpen] = useState(false)
   const [userNotifications, setUserNotifications] = useState([])
   const [backupReminder, setBackupReminder] = useState(null)
   const [selectedProgram, setSelectedProgram] = useState(null)
@@ -2648,7 +2904,11 @@ function App() {
   // Target Programs state
   const [targetPrograms, setTargetPrograms] = useState([])
   const [isTargetsLoading, setIsTargetsLoading] = useState(true)
+  const [loadedTargetsSport, setLoadedTargetsSport] = useState(null) // which sport the current targetPrograms is for
   const [selectedTargetProgram, setSelectedTargetProgram] = useState(null)
+  const [pendingTargetNav, setPendingTargetNav] = useState(null) // { targetId, sport, actionItemId } waiting for list to load
+  const [targetDetailInitialTab, setTargetDetailInitialTab] = useState('info')
+  const [targetDetailFocusItemId, setTargetDetailFocusItemId] = useState(null)
   const [isTargetFormOpen, setIsTargetFormOpen] = useState(false)
   const [editingTarget, setEditingTarget] = useState(null)
   const [targetsSport, setTargetsSport] = useState('basketball') // which sport we're viewing targets for
@@ -2706,7 +2966,13 @@ function App() {
   }, [activeTab, isExporting])
 
   // Check if current user is allowed to edit
-  const isUserAllowed = user && allowedUsers.includes(user.email?.toLowerCase())
+  const currentUserEntry = user ? allowedUsers.find(u => u.email === user.email?.toLowerCase()) : null
+  const isUserAllowed = !!currentUserEntry
+  const canAccessTab = (tabId) => {
+    if (!currentUserEntry) return false
+    // tabs array must explicitly include the tabId
+    return Array.isArray(currentUserEntry.tabs) && currentUserEntry.tabs.includes(tabId)
+  }
 
   // Handle backup access with PIN verification
   const handleBackupAccess = useCallback(() => {
@@ -2732,6 +2998,20 @@ function App() {
       }
     })
   }, [pinInput])
+
+  // Scroll active tab into view within the tab strip (mobile swipe fix)
+  useEffect(() => {
+    const strip = document.querySelector('.cs-tabs')
+    const activeEl = strip && strip.querySelector('.cs-tab.active')
+    if (!strip || !activeEl) return
+    const sr = strip.getBoundingClientRect()
+    const tr = activeEl.getBoundingClientRect()
+    if (tr.left < sr.left) {
+      strip.scrollLeft += tr.left - sr.left - 8
+    } else if (tr.right > sr.right) {
+      strip.scrollLeft += tr.right - sr.right + 8
+    }
+  }, [activeTab])
 
   // Subscribe to auth state
   useEffect(() => {
@@ -2790,13 +3070,24 @@ function App() {
   useEffect(() => {
     if (activeTab === 'events') return
     setIsLoading(true)
+    setPrograms([]) // clear before subscribing so stale markers don't flash
 
-    const unsubscribe = subscribeToPrograms(activeTab, (data) => {
-      // Filter out archived programs for the main view
-      setPrograms(data.filter(p => !p.isArchived).map(p => ({
+    // Sterling and all-football tabs share football Firebase path
+    const sportKey = (activeTab === 'sterling' || activeTab === 'all-football') ? 'football' : activeTab
+
+    const unsubscribe = subscribeToPrograms(sportKey, (data) => {
+      let filtered = data.filter(p => !p.isArchived).map(p => ({
         ...p,
         name: p.name?.replace(/\bMt\.?\s*Zion(?:\s+Prep)?\b/gi, 'Mt. Zion Prep')
-      })))
+      }))
+      if (activeTab === 'sterling') {
+        filtered = filtered.filter(p => p.level === 'Gold')
+      } else if (activeTab === 'football') {
+        // Show Mahomes-tier + legacy programs with no level (pre-tier system)
+        filtered = filtered.filter(p => p.level === 'Mahomes' || !p.level || p.level === '')
+      }
+      // all-football: no level filter — shows every football program
+      setPrograms(filtered)
       setIsLoading(false)
     })
 
@@ -2832,7 +3123,8 @@ function App() {
     if (activeTab === 'events' || activeTab === 'targets') return
     // Defer archived programs by 1s
     const timeout = setTimeout(() => {
-      const unsubscribe = subscribeToArchivedPrograms(activeTab, setArchivedPrograms)
+      const archiveKey = (activeTab === 'sterling' || activeTab === 'all-football') ? 'football' : activeTab
+      const unsubscribe = subscribeToArchivedPrograms(archiveKey, setArchivedPrograms)
       return () => unsubscribe()
     }, 1000)
     return () => clearTimeout(timeout)
@@ -2842,12 +3134,31 @@ function App() {
   useEffect(() => {
     if (activeTab !== 'targets') return
     setIsTargetsLoading(true)
-    const unsubscribe = subscribeToTargetPrograms(targetsSport, (data) => {
+    setLoadedTargetsSport(null) // mark as loading; prevents pending nav from firing against stale list
+    const sport = targetsSport
+    const unsubscribe = subscribeToTargetPrograms(sport, (data) => {
       setTargetPrograms(data)
+      setLoadedTargetsSport(sport)
       setIsTargetsLoading(false)
     })
     return () => unsubscribe()
   }, [activeTab, targetsSport])
+
+  // Open a pending inbox navigation once the right sport's list has loaded
+  useEffect(() => {
+    if (!pendingTargetNav || !loadedTargetsSport) return
+    // Wait until the list for the requested sport arrives
+    if (loadedTargetsSport !== pendingTargetNav.sport) return
+    const target = targetPrograms.find(t => t.id === pendingTargetNav.targetId)
+    if (target) {
+      setSelectedTargetProgram(target)
+      setTargetDetailInitialTab('actions')
+      setTargetDetailFocusItemId(pendingTargetNav.actionItemId || null)
+    } else {
+      toast.error('That target no longer exists — it may have been removed.')
+    }
+    setPendingTargetNav(null)
+  }, [targetPrograms, loadedTargetsSport, pendingTargetNav]) // eslint-disable-line react-hooks/exhaustive-deps
 
 
   // Subscribe to all contract details for the current sport (auth-gated)
@@ -2856,6 +3167,7 @@ function App() {
       setAllContractDetails({})
       return
     }
+    setAllContractDetails({}) // clear before subscribing
     const unsubscribe = subscribeToAllContractDetails(activeTab, setAllContractDetails)
     return () => unsubscribe()
   }, [isUserAllowed, activeTab])
@@ -2872,7 +3184,7 @@ function App() {
     localStorage.setItem('compactMode', compactMode)
   }, [compactMode])
 
-  // Reset filters when switching tabs
+  // Reset filters when switching tabs (programs cleared in subscribe effect above)
   useEffect(() => {
     setSearchQuery('')
     setSelectedRegion('all')
@@ -2949,7 +3261,7 @@ function App() {
           if (contract) {
             const termYears = contract.term?.match(/\b(20\d{2})\b/g)?.map(Number) || []
             const termEndYear = termYears.length > 0 ? Math.max(...termYears) : null
-            const isExpiring = contract.contractExpiring2026 || termEndYear === currentYear
+            const isExpiring = contract.contractExpiring2027 || termEndYear === currentYear
             contractStatus = isExpiring ? 'expiring' : 'active'
             // Calculate years remaining for gradient
             if (termEndYear) {
@@ -2965,11 +3277,12 @@ function App() {
             contractStatus = 'none'
           }
         }
-        icons[program.id] = createLogoIcon(program.logo, program.name, false, contractStatus, program.isSelect, contractYearsRemaining, contractTier)
+        const levelTier = (activeTab === 'football' || activeTab === 'sterling' || activeTab === 'all-football') ? (program.level || null) : null
+        icons[program.id] = createLogoIcon(program.logo, program.name, false, contractStatus, program.isSelect, contractYearsRemaining, contractTier, levelTier, program.onboarding2027)
       }
     })
     return icons
-  }, [filteredPrograms, showContractMapLayer, allContractDetails, isUserAllowed])
+  }, [filteredPrograms, showContractMapLayer, allContractDetails, isUserAllowed, activeTab])
 
   // Offset overlapping program markers
   const adjustedPositions = useMemo(() => {
@@ -3186,12 +3499,15 @@ function App() {
     setEditingEvent(null)
   }
 
+  // Normalize sport key — sterling/all-football tabs write to football path in Firebase
+  const sportKey = (activeTab === 'sterling' || activeTab === 'all-football') ? 'football' : activeTab
+
   // Add a new program
   const handleAddProgram = async (newProgram) => {
     try {
-      await addProgram(activeTab, newProgram)
+      await addProgram(sportKey, newProgram)
       if (user) {
-        await addProgramHistory(activeTab, newProgram.id, 'created', user.email)
+        await addProgramHistory(sportKey, newProgram.id, 'created', user.email)
       }
     } catch (err) {
       logger.error('Error adding program:', err)
@@ -3204,9 +3520,9 @@ function App() {
     if (window.confirm('Archive this program? It will be hidden but can be restored later.')) {
       try {
         if (user) {
-          await addProgramHistory(activeTab, programId, 'archived', user.email)
+          await addProgramHistory(sportKey, programId, 'archived', user.email)
         }
-        await archiveProgram(activeTab, programId)
+        await archiveProgram(sportKey, programId)
         setSelectedProgram(null)
       } catch (err) {
         logger.error('Error archiving program:', err)
@@ -3219,9 +3535,9 @@ function App() {
   const handleBulkDeleteProgram = async (programId) => {
     try {
       if (user) {
-        await addProgramHistory(activeTab, programId, 'archived', user.email)
+        await addProgramHistory(sportKey, programId, 'archived', user.email)
       }
-      await archiveProgram(activeTab, programId)
+      await archiveProgram(sportKey, programId)
     } catch (err) {
       logger.error('Error archiving program:', err)
       throw err // Re-throw to be caught by bulk edit modal
@@ -3331,6 +3647,45 @@ function App() {
     } else {
       logger.error('Target not found for status update:', targetId)
       toast.error('Could not update target status. Please close and reopen the target.')
+    }
+  }
+
+  const handleConvertToProgram = async (target, isSelect = true) => {
+    const sportLabel = targetsSport === 'football' ? 'football' : 'basketball'
+    const label = isSelect ? 'Select' : 'Signed (Not Select)'
+    if (!window.confirm(`Mark ${target.name || 'this school'} as ${label}? This will update the pipeline lead and add them to the program list.`)) return
+    try {
+      // 1. Mark pipeline lead as signed
+      await editTargetProgram(targetsSport, { ...target, status: 'signed', signedAt: Date.now() })
+      if (selectedTargetProgram?.id === target.id) {
+        setSelectedTargetProgram({ ...target, status: 'signed', signedAt: Date.now() })
+      }
+      // 2. Add as a program (isSelect controls Select vs Non-Select)
+      const newProgram = {
+        name: target.name || '',
+        city: target.city || '',
+        state: target.state || '',
+        region: target.region || '',
+        level: target.level || '',
+        conference: target.conference || '',
+        headCoach: target.headCoach || '',
+        contactEmail: target.contactEmail || '',
+        contactPhone: target.contactPhone || '',
+        coordinates: target.coordinates || null,
+        logo: target.logo || '',
+        isSelect,
+        addedBy: user?.email || 'unknown',
+        timestamp: Date.now(),
+        convertedFromPipeline: target.id,
+      }
+      await addProgram(targetsSport, newProgram)
+      if (user) {
+        await addProgramHistory(targetsSport, newProgram.id || target.name, 'created', user.email)
+      }
+      toast.success(`${target.name || 'School'} marked as ${label} and added to the ${sportLabel} program list!`)
+    } catch (err) {
+      logger.error('Error converting target to program:', err)
+      toast.error('Could not convert to program. Please try again.')
     }
   }
 
@@ -3464,7 +3819,7 @@ function App() {
 
       const doc = new jsPDF()
       const today = new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
-      const tabName = activeTab === 'football' ? 'Select Football' : 'Select Basketball'
+      const tabName = (activeTab === 'football' || activeTab === 'sterling' || activeTab === 'all-football') ? 'Select Football' : 'Select Basketball'
       const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent)
 
       // Header
@@ -3547,6 +3902,115 @@ function App() {
     }
   }, [activeTab, filteredPrograms])
 
+  const handleExportMahomesDeck = useCallback(async () => {
+    try {
+      const jsPDF = (await import('jspdf')).default
+      const autoTable = (await import('jspdf-autotable')).default
+
+      const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' })
+      const today = new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
+      const W = 297 // A4 landscape width mm
+      const allFootball = filteredPrograms
+
+      const drawPageHeader = (tierLabel, tierColor, count) => {
+        // Black bar
+        doc.setFillColor(0, 0, 0)
+        doc.rect(0, 0, W, 22, 'F')
+        // Accent stripe
+        doc.setFillColor(...tierColor)
+        doc.rect(0, 22, W, 3, 'F')
+
+        doc.setTextColor(255, 255, 255)
+        doc.setFont('helvetica', 'bolditalic')
+        doc.setFontSize(16)
+        doc.text('ADI SEL3CT', 12, 10)
+
+        doc.setFont('helvetica', 'bold')
+        doc.setFontSize(9)
+        doc.setCharSpace(2)
+        doc.text('SELECT FOOTBALL', 12, 17)
+        doc.setCharSpace(0)
+
+        doc.setTextColor(...tierColor)
+        doc.setFont('helvetica', 'bolditalic')
+        doc.setFontSize(18)
+        doc.text(tierLabel, W / 2, 13, { align: 'center' })
+
+        doc.setTextColor(200, 200, 200)
+        doc.setFont('helvetica', 'normal')
+        doc.setFontSize(7)
+        doc.text(today, W - 12, 10, { align: 'right' })
+        doc.text(`${count} Programs`, W - 12, 17, { align: 'right' })
+      }
+
+      const buildTableRows = (list) =>
+        list.map((p, i) => [
+          i + 1,
+          p.name || '',
+          p.city || '',
+          p.state || '',
+          p.region || '',
+          p.conference || '',
+          p.headCoach || ''
+        ])
+
+      // ── PAGE 1: MAHOMES (Golden) ──
+      const mahomes = allFootball.filter(p => p.level === 'Mahomes')
+      drawPageHeader('MAHOMES TIER', [227, 24, 55], mahomes.length)
+      autoTable(doc, {
+        startY: 30,
+        head: [['#', 'School', 'City', 'State', 'Region', 'Conference', 'Head Coach']],
+        body: buildTableRows(mahomes),
+        styles: { fontSize: 8, cellPadding: 2.5 },
+        headStyles: { fillColor: [227, 24, 55], textColor: [255, 255, 255], fontStyle: 'bold' },
+        alternateRowStyles: { fillColor: [252, 245, 245] },
+        margin: { left: 12, right: 12 }
+      })
+
+      // ── PAGE 2: GOLD (Sterling) ──
+      doc.addPage()
+      const sterling = allFootball.filter(p => p.level === 'Gold')
+      drawPageHeader('STERLING TIER', [201, 168, 76], sterling.length)
+      autoTable(doc, {
+        startY: 30,
+        head: [['#', 'School', 'City', 'State', 'Region', 'Conference', 'Head Coach']],
+        body: buildTableRows(sterling),
+        styles: { fontSize: 8, cellPadding: 2.5 },
+        headStyles: { fillColor: [180, 140, 40], textColor: [255, 255, 255], fontStyle: 'bold' },
+        alternateRowStyles: { fillColor: [252, 250, 240] },
+        margin: { left: 12, right: 12 }
+      })
+
+      doc.save(`adidas-select-football-mahomes-deck-${new Date().toISOString().split('T')[0]}.pdf`)
+      setShowExportMenu(false)
+    } catch (err) {
+      logger.error('Mahomes deck export error:', err)
+      toast.error(`Export failed: ${err.message || 'Unknown error'}`)
+    }
+  }, [filteredPrograms])
+
+  const handleDownloadLogos = useCallback(async () => {
+    const withLogos = filteredPrograms.filter(p => p.logo)
+    if (!withLogos.length) { alert('No logos found for the current programs.'); return }
+    const zip = new JSZip()
+    withLogos.forEach(p => {
+      const dataUrl = p.logo
+      const match = dataUrl.match(/^data:image\/(\w+);base64,(.+)$/)
+      if (!match) return
+      const ext = match[1] === 'jpeg' ? 'jpg' : match[1]
+      const filename = `${p.name.replace(/[^a-z0-9]/gi, '_').toLowerCase()}.${ext}`
+      zip.file(filename, match[2], { base64: true })
+    })
+    const blob = await zip.generateAsync({ type: 'blob' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `${activeTab}-logos.zip`
+    a.click()
+    URL.revokeObjectURL(url)
+    setShowExportMenu(false)
+  }, [filteredPrograms, activeTab])
+
   const handleExportDirectory = useCallback(async () => {
     try {
       const jsPDF = (await import('jspdf')).default
@@ -3554,7 +4018,7 @@ function App() {
 
       const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
       const today = new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
-      const sportLabel = activeTab === 'football' ? 'SELECT FOOTBALL' : 'SELECT BASKETBALL'
+      const sportLabel = (activeTab === 'football' || activeTab === 'sterling' || activeTab === 'all-football') ? 'SELECT FOOTBALL' : 'SELECT BASKETBALL'
       const genderLabel = filterGender === 'all' ? 'ALL' : filterGender.toUpperCase()
       const sorted = [...filteredPrograms].sort((a, b) => (a.name || '').localeCompare(b.name || ''))
 
@@ -3587,32 +4051,34 @@ function App() {
         p.city || '',
         p.state || '',
         p.region || '',
-        p.level || '',
         p.conference || '',
-        p.headCoach || ''
+        p.headCoach || '',
+        p.contactPhone || '',
+        p.contactEmail || ''
       ])
 
       autoTable(doc, {
         startY: 32,
-        head: [['#', 'School', 'City', 'State', 'Region', 'Level', 'Conference', 'Head Coach']],
+        head: [['#', 'School', 'City', 'State', 'Region', 'Conference', 'Head Coach', 'Phone', 'Email']],
         body: tableData,
-        styles: { fontSize: 7.5, cellPadding: 2.5, font: 'helvetica' },
+        styles: { fontSize: 7, cellPadding: 2, font: 'helvetica' },
         headStyles: {
           fillColor: [0, 0, 0],
           textColor: [255, 255, 255],
           fontStyle: 'bold',
-          fontSize: 8
+          fontSize: 7.5
         },
         alternateRowStyles: { fillColor: [248, 248, 248] },
         columnStyles: {
-          0: { cellWidth: 8, halign: 'center' },
-          1: { cellWidth: 48 },
-          2: { cellWidth: 28 },
-          3: { cellWidth: 12, halign: 'center' },
-          4: { cellWidth: 20 },
-          5: { cellWidth: 18 },
+          0: { cellWidth: 7, halign: 'center' },
+          1: { cellWidth: 40 },
+          2: { cellWidth: 22 },
+          3: { cellWidth: 10, halign: 'center' },
+          4: { cellWidth: 18 },
+          5: { cellWidth: 24 },
           6: { cellWidth: 28 },
-          7: { cellWidth: 30 }
+          7: { cellWidth: 22 },
+          8: { cellWidth: 'auto' }
         },
         margin: { left: 8, right: 8 },
         didDrawPage: (data) => {
@@ -3637,6 +4103,232 @@ function App() {
     }
   }, [activeTab, filteredPrograms, filterGender])
 
+  // Export targets for the currently-selected sport on the targets page
+  const handleExportTargetsPDF = useCallback(async () => {
+    try {
+      const jsPDF = (await import('jspdf')).default
+      const autoTable = (await import('jspdf-autotable')).default
+
+      const sportLabel = targetsSport === 'football' ? 'SELECT FOOTBALL' : 'SELECT BASKETBALL'
+      const priorityOrder = { high: 0, medium: 1, low: 2 }
+      const sorted = [...targetPrograms]
+        .filter(t => !['signed', 'lost'].includes(t.status))
+        .sort((a, b) => (priorityOrder[a.priority] ?? 3) - (priorityOrder[b.priority] ?? 3) || (a.name || '').localeCompare(b.name || ''))
+
+      const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' })
+      const today = new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
+
+      // Header
+      doc.setFillColor(0, 0, 0)
+      doc.rect(0, 0, 297, 20, 'F')
+      doc.setTextColor(229, 0, 164)
+      doc.setFont('helvetica', 'bolditalic')
+      doc.setFontSize(7)
+      doc.text('ADI SEL3CT — CONFIDENTIAL', 10, 8)
+      doc.setTextColor(255, 255, 255)
+      doc.setFontSize(13)
+      doc.text(`${sportLabel} — ACQUISITION TARGETS`, 10, 16)
+      doc.setFont('helvetica', 'normal')
+      doc.setFontSize(7)
+      doc.text(today, 297 - 10, 14, { align: 'right' })
+      doc.text(`${sorted.length} active targets`, 297 - 10, 8, { align: 'right' })
+
+      autoTable(doc, {
+        startY: 23,
+        head: [['School', 'City', 'State', 'Region', 'Priority', 'Status', 'Head Coach', 'Contact', 'Notes']],
+        body: sorted.map(t => [
+          t.name || '',
+          t.city || '',
+          t.state || '',
+          t.region || '',
+          (t.priority || '').toUpperCase(),
+          (t.status || '').replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase()),
+          t.headCoach || '',
+          t.contactEmail || t.contactPhone || '',
+          t.notes || ''
+        ]),
+        styles: { font: 'helvetica', fontSize: 7.5, cellPadding: 2.5, overflow: 'linebreak' },
+        headStyles: { fillColor: [0, 0, 0], textColor: [255, 255, 255], fontStyle: 'bolditalic', fontSize: 7 },
+        alternateRowStyles: { fillColor: [245, 245, 245] },
+        columnStyles: {
+          0: { cellWidth: 40 },
+          1: { cellWidth: 26 },
+          2: { cellWidth: 12 },
+          3: { cellWidth: 22 },
+          4: { cellWidth: 16 },
+          5: { cellWidth: 32 },
+          6: { cellWidth: 34 },
+          7: { cellWidth: 30 },
+          8: { cellWidth: 'auto' }
+        },
+        margin: { left: 10, right: 10 },
+        didDrawPage: (data) => {
+          doc.setFillColor(0, 0, 0)
+          doc.rect(0, 190, 297, 10, 'F')
+          doc.setTextColor(255, 255, 255)
+          doc.setFont('helvetica', 'bolditalic')
+          doc.setFontSize(6)
+          doc.text('ADI SEL3CT — CONFIDENTIAL', 10, 196)
+          doc.setFont('helvetica', 'normal')
+          doc.text(`Page ${data.pageNumber}`, 297 - 10, 196, { align: 'right' })
+        }
+      })
+
+      const filename = `adi-select-${targetsSport}-targets-${new Date().toISOString().split('T')[0]}.pdf`
+      doc.save(filename)
+      toast.success(`Exported ${sorted.length} active ${targetsSport} targets.`)
+    } catch (err) {
+      logger.error('Target export error:', err)
+      toast.error(`Export failed: ${err.message || 'Unknown error'}`)
+    }
+  }, [targetsSport, targetPrograms, toast])
+
+  // Export basketball targets + renewals as PDF acquisition guide
+  const handleExportTargetsRenewals = useCallback(async () => {
+    try {
+      const jsPDF = (await import('jspdf')).default
+      const autoTable = (await import('jspdf-autotable')).default
+
+      const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' })
+      const today = new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
+      const currentYr = new Date().getFullYear()
+
+      const drawHeader = (title, subtitle) => {
+        doc.setFillColor(0, 0, 0)
+        doc.rect(0, 0, 297, 20, 'F')
+        doc.setTextColor(229, 0, 164)
+        doc.setFont('helvetica', 'bolditalic')
+        doc.setFontSize(7)
+        doc.text('ADI SEL3CT — CONFIDENTIAL', 10, 8)
+        doc.setTextColor(255, 255, 255)
+        doc.setFontSize(13)
+        doc.text(title, 10, 16)
+        doc.setFont('helvetica', 'normal')
+        doc.setFontSize(7)
+        doc.text(subtitle, 297 - 10, 8, { align: 'right' })
+        doc.text(today, 297 - 10, 14, { align: 'right' })
+      }
+
+      const drawFooter = (pageNum) => {
+        doc.setFillColor(0, 0, 0)
+        doc.rect(0, 190, 297, 10, 'F')
+        doc.setTextColor(255, 255, 255)
+        doc.setFont('helvetica', 'bolditalic')
+        doc.setFontSize(6)
+        doc.text('ADI SEL3CT — CONFIDENTIAL', 10, 196)
+        doc.setFont('helvetica', 'normal')
+        doc.text(`Page ${pageNum}`, 297 - 10, 196, { align: 'right' })
+      }
+
+      // ── PAGE 1: TARGET PIPELINE ──
+      // Fetch all basketball targets fresh from firebase for this export
+      const { getDatabase, ref: fbRef, get } = await import('firebase/database')
+      const db = getDatabase()
+      const targSnap = await get(fbRef(db, 'targetPrograms/basketball'))
+      const allTargets = targSnap.exists()
+        ? Object.entries(targSnap.val()).map(([id, v]) => ({ id, ...v })).filter(t => !['signed', 'lost'].includes(t.status))
+        : []
+
+      const priorityOrder = { high: 0, medium: 1, low: 2 }
+      allTargets.sort((a, b) => (priorityOrder[a.priority] ?? 3) - (priorityOrder[b.priority] ?? 3) || (a.name || '').localeCompare(b.name || ''))
+
+      drawHeader('SELECT BASKETBALL — ACQUISITION TARGETS', 'Target Pipeline')
+
+      autoTable(doc, {
+        startY: 23,
+        head: [['School', 'City', 'State', 'Region', 'Priority', 'Status', 'Head Coach', 'Notes']],
+        body: allTargets.map(t => [
+          t.name || '',
+          t.city || '',
+          t.state || '',
+          t.region || '',
+          (t.priority || '').toUpperCase(),
+          (t.status || '').replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase()),
+          t.headCoach || '',
+          t.notes || ''
+        ]),
+        styles: { font: 'helvetica', fontSize: 7.5, cellPadding: 2.5, overflow: 'linebreak' },
+        headStyles: { fillColor: [0, 0, 0], textColor: [255, 255, 255], fontStyle: 'bolditalic', fontSize: 7 },
+        alternateRowStyles: { fillColor: [245, 245, 245] },
+        columnStyles: {
+          0: { cellWidth: 42 },
+          1: { cellWidth: 28 },
+          2: { cellWidth: 14 },
+          3: { cellWidth: 22 },
+          4: { cellWidth: 18 },
+          5: { cellWidth: 32 },
+          6: { cellWidth: 36 },
+          7: { cellWidth: 'auto' }
+        },
+        margin: { left: 10, right: 10 },
+        didDrawPage: (data) => { drawFooter(data.pageNumber) }
+      })
+
+      // ── PAGE 2: RENEWALS ──
+      doc.addPage()
+      const contractSnap = await get(fbRef(db, 'contractDetails/basketball'))
+      const allContracts = contractSnap.exists() ? contractSnap.val() : {}
+
+      // Pull basketball programs for name/location lookup
+      const progSnap = await get(fbRef(db, 'programs/basketball'))
+      const allProgs = progSnap.exists()
+        ? Object.entries(progSnap.val()).map(([id, v]) => ({ id, ...v })).filter(p => !p.isArchived)
+        : []
+
+      const renewals = allProgs.filter(p => {
+        const c = allContracts[p.id]
+        if (!c) return false
+        const termYears = c.term?.match(/\b(20\d{2})\b/g)?.map(Number) || []
+        const termEndYear = termYears.length > 0 ? Math.max(...termYears) : null
+        return c[`contractExpiring${currentYr}`] || c[`contractExpiring${currentYr + 1}`] || termEndYear === currentYr || termEndYear === currentYr + 1
+      }).sort((a, b) => (a.name || '').localeCompare(b.name || ''))
+
+      drawHeader('SELECT BASKETBALL — CONTRACT RENEWALS', `Expiring ${currentYr}–${currentYr + 1}`)
+
+      autoTable(doc, {
+        startY: 23,
+        head: [['School', 'City', 'State', 'Region', 'Level', 'Contract Term', 'Travel Stipend', 'Product Allotment', 'Head Coach']],
+        body: renewals.map(p => {
+          const c = allContracts[p.id] || {}
+          return [
+            p.name || '',
+            p.city || '',
+            p.state || '',
+            p.region || '',
+            p.level || '',
+            c.term || '',
+            c.travelStipend || '',
+            c.productAllotment || '',
+            p.headCoach || ''
+          ]
+        }),
+        styles: { font: 'helvetica', fontSize: 7.5, cellPadding: 2.5, overflow: 'linebreak' },
+        headStyles: { fillColor: [0, 0, 0], textColor: [255, 255, 255], fontStyle: 'bolditalic', fontSize: 7 },
+        alternateRowStyles: { fillColor: [245, 245, 245] },
+        columnStyles: {
+          0: { cellWidth: 40 },
+          1: { cellWidth: 26 },
+          2: { cellWidth: 12 },
+          3: { cellWidth: 20 },
+          4: { cellWidth: 18 },
+          5: { cellWidth: 28 },
+          6: { cellWidth: 28 },
+          7: { cellWidth: 28 },
+          8: { cellWidth: 'auto' }
+        },
+        margin: { left: 10, right: 10 },
+        didDrawPage: (data) => { drawFooter(data.pageNumber) }
+      })
+
+      const filename = `adi-select-basketball-targets-renewals-${new Date().toISOString().split('T')[0]}.pdf`
+      doc.save(filename)
+      toast.success(`Exported ${allTargets.length} targets + ${renewals.length} renewals.`)
+    } catch (err) {
+      logger.error('Targets/renewals export error:', err)
+      toast.error(`Export failed: ${err.message || 'Unknown error'}`)
+    }
+  }, [toast])
+
   // Edit a program
   const handleEditProgram = async (updatedProgram) => {
     try {
@@ -3654,7 +4346,7 @@ function App() {
 
         // Save to ranking history if either ranking changed and has a new value
         if ((nationalChanged && newNational) || (stateChanged && newState)) {
-          await addRankingMetric(activeTab, updatedProgram.id, {
+          await addRankingMetric(sportKey, updatedProgram.id, {
             nationalRank: newNational || null,
             stateRank: newState || null,
             date: new Date().toISOString().split('T')[0],
@@ -3664,9 +4356,9 @@ function App() {
         }
       }
 
-      await editProgram(activeTab, updatedProgram)
+      await editProgram(sportKey, updatedProgram)
       if (user) {
-        await addProgramHistory(activeTab, updatedProgram.id, 'edited', user.email)
+        await addProgramHistory(sportKey, updatedProgram.id, 'edited', user.email)
       }
     } catch (err) {
       logger.error('Error editing program:', err)
@@ -3730,12 +4422,17 @@ function App() {
           </button>
 
           {user && (
-            <button className="inbox-bell-btn" onClick={() => setIsInboxOpen(o => !o)} title="Inbox">
-              🔔
-              {userNotifications.filter(n => !n.read).length > 0 && (
-                <span className="inbox-bell-count">{userNotifications.filter(n => !n.read).length}</span>
-              )}
-            </button>
+            <>
+              <button className="inbox-bell-btn push-alert-btn" onClick={() => setIsPushSetupOpen(true)} title="Phone Alerts">
+                📲
+              </button>
+              <button className="inbox-bell-btn" onClick={() => setIsInboxOpen(o => !o)} title="Inbox">
+                🔔
+                {userNotifications.filter(n => !n.read).length > 0 && (
+                  <span className="inbox-bell-count">{userNotifications.filter(n => !n.read).length}</span>
+                )}
+              </button>
+            </>
           )}
 
           {user ? (
@@ -3791,356 +4488,264 @@ function App() {
         </div>
       )}
 
-      {/* Dashboard Stats (programs only, requires login except targets which has its own gate) */}
-      {activeTab !== 'events' && activeTab !== 'targets' && user && (
-        <div className="dashboard">
-          <div className="dashboard-stats">
-            {/* Total Programs Dropdown - shows region populations */}
-            <div
-              className={`stat-item stat-total-dropdown ${totalProgramsMenuOpen ? 'open' : ''}`}
-              onMouseEnter={() => setTotalProgramsMenuOpen(true)}
-              onMouseLeave={() => setTotalProgramsMenuOpen(false)}
-            >
-              <span className="stat-value">{regionCounts.total}</span>
-              <span className="stat-label">Total Programs {selectedRegion !== 'all' ? `(${selectedRegion})` : ''}</span>
-              <span className="stat-dropdown-arrow">
-                <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="2">
-                  <polyline points="3,4.5 6,7.5 9,4.5"/>
-                </svg>
-              </span>
+      {/* ── UNIFIED COMMAND STRIP ── */}
+      <div className="command-strip">
 
-              {/* Dropdown Menu */}
-              <div className="analytics-dropdown-menu total-programs-menu">
-                {Object.keys(REGIONS).map(region => (
-                  <button
-                    key={region}
-                    className={`analytics-dropdown-item ${selectedRegion === region ? 'active' : ''}`}
-                    onClick={() => { setSelectedRegion(selectedRegion === region ? 'all' : region); setTotalProgramsMenuOpen(false) }}
-                  >
-                    <span className="analytics-dropdown-icon">
-                      <span className="region-color-dot" style={{ background: REGIONS[region].color }} />
-                    </span>
-                    <span>{region}</span>
-                    <span className="region-dropdown-count">{regionCounts[region] || 0}</span>
+        {/* LEFT: Sport tab chips */}
+        <nav className="cs-tabs">
+          {TABS.filter(tab => tab.id !== '3ssb' || canAccessTab('3ssb')).map(tab => (
+            <button
+              key={tab.id}
+              className={`cs-tab cs-tab--${tab.id}${activeTab === tab.id ? ' active' : ''}`}
+              onClick={() => setActiveTab(tab.id)}
+            >
+              <span className="cs-tab-label">
+                {tab.id === 'basketball' ? 'Basketball'
+                  : tab.id === 'football' ? 'Mahomes'
+                  : tab.id === 'sterling' ? 'Sterling'
+                  : tab.id === 'all-football' ? 'All Football'
+                  : tab.id === '3ssb' ? '3SSB'
+                  : tab.id === 'events' ? 'Events'
+                  : 'Targets'}
+              </span>
+            </button>
+          ))}
+        </nav>
+
+        {/* CENTER: Search + RIGHT: Actions — wrapped so row 2 scrolls on mobile */}
+        <div className={`cs-row2${(activeTab === 'targets' || activeTab === 'events' || !user) ? ' cs-row2--empty' : ''}`}>
+        {/* CENTER: Search */}
+        {activeTab !== 'events' && activeTab !== 'targets' && user && (
+          <div className={`cs-search${searchFocused ? ' cs-search--focused' : ''}`}>
+            <svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="cs-search-icon">
+              <circle cx="9" cy="9" r="6"/><line x1="14" y1="14" x2="19" y2="19"/>
+            </svg>
+            <input
+              type="text"
+              placeholder="Search programs, cities, coaches…"
+              value={searchInputValue}
+              onChange={(e) => { setSearchInputValue(e.target.value); setSearchQuery(e.target.value) }}
+              onFocus={() => setSearchFocused(true)}
+              onBlur={() => setTimeout(() => setSearchFocused(false), 150)}
+              className="cs-search-input"
+            />
+            {searchInputValue && (
+              <button className="cs-search-clear" onClick={() => { setSearchInputValue(''); setSearchQuery('') }}>×</button>
+            )}
+            {/* Dropdown results */}
+            {searchFocused && searchInputValue.length >= 2 && (
+              <div className="cs-search-dropdown">
+                {(() => {
+                  const q = searchInputValue.toLowerCase()
+                  const matches = programs.filter(p =>
+                    p.name?.toLowerCase().includes(q) ||
+                    p.city?.toLowerCase().includes(q) ||
+                    p.state?.toLowerCase().includes(q) ||
+                    p.headCoach?.toLowerCase().includes(q) ||
+                    p.conference?.toLowerCase().includes(q)
+                  ).slice(0, 7)
+                  if (!matches.length) return <div className="cs-dropdown-empty">No results for "{searchInputValue}"</div>
+                  return matches.map(p => (
+                    <button key={p.id} type="button" className="cs-dropdown-item" onMouseDown={() => {
+                      setSearchInputValue(p.name)
+                      setSearchQuery(p.name)
+                      setSearchFocused(false)
+                      if (p.lat && p.lng) {
+                        setSelectedProgram(p)
+                      }
+                    }}>
+                      {p.logo && <img src={p.logo} alt="" className="cs-dropdown-logo" />}
+                      <div className="cs-dropdown-info">
+                        <span className="cs-dropdown-name">{p.name}</span>
+                        <span className="cs-dropdown-meta">
+                          {[p.city, p.state, p.headCoach ? `· ${p.headCoach}` : '', p.conference ? `· ${p.conference}` : ''].filter(Boolean).join(' ')}
+                        </span>
+                      </div>
+                      {p.level && <span className="cs-dropdown-level">{p.level}</span>}
+                    </button>
+                  ))
+                })()}
+                <div className="cs-dropdown-footer">
+                  {filteredPrograms.length} programs match current filters
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* RIGHT: Action icon buttons */}
+        {activeTab !== 'events' && activeTab !== 'targets' && user && (
+          <div className="cs-actions">
+
+            {/* Program count */}
+            <span className="cs-count">{filteredPrograms.length} Programs</span>
+
+            {/* Gender pills (basketball only) */}
+            {activeTab !== 'football' && activeTab !== 'sterling' && activeTab !== 'all-football' && (
+              <div className="cs-gender-pills">
+                {['Boys', 'Girls', 'all'].map(g => (
+                  <button key={g} className={`cs-gender-pill${filterGender === g ? ' active' : ''}`}
+                    onClick={() => setFilterGender(g)}>
+                    {g === 'all' ? 'All' : g}
                   </button>
                 ))}
-                {selectedRegion !== 'all' && (
-                  <button
-                    className="analytics-dropdown-item region-clear-item"
-                    onClick={() => { setSelectedRegion('all'); setTotalProgramsMenuOpen(false) }}
-                  >
-                    <span className="analytics-dropdown-icon">
-                      <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2">
-                        <line x1="5" y1="5" x2="15" y2="15"/>
-                        <line x1="15" y1="5" x2="5" y2="15"/>
-                      </svg>
-                    </span>
-                    <span>Clear Filter</span>
-                  </button>
-                )}
               </div>
-            </div>
-            {/* Analytics Dropdown - nests Dashboard, Digest, Reports, Compare */}
+            )}
+
+            {/* Contracts layer toggle */}
+            {isUserAllowed && (
+              <button
+                className={`cs-action-btn${showContractMapLayer ? ' active' : ''}`}
+                onClick={() => setShowContractMapLayer(v => !v)}
+                title="Contracts Layer"
+              >
+                <span style={{display:'flex',gap:'2px',alignItems:'center'}}>
+                  <span className="contract-layer-dot contract-layer-dot-expiring" style={{width:6,height:6}}/>
+                  <span className="contract-layer-dot contract-layer-dot-active" style={{width:6,height:6}}/>
+                  <span className="contract-layer-dot contract-layer-dot-none" style={{width:6,height:6}}/>
+                </span>
+              </button>
+            )}
+
+            {/* Analytics dropdown */}
             <div
-              className={`stat-item stat-analytics-dropdown ${analyticsMenuOpen ? 'open' : ''}`}
+              className={`cs-action-btn cs-dropdown${analyticsMenuOpen ? ' open' : ''}`}
               onMouseEnter={() => setAnalyticsMenuOpen(true)}
               onMouseLeave={() => setAnalyticsMenuOpen(false)}
+              title="Analytics"
             >
-              <span className="stat-icon">
-                <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-                  <rect x="2" y="10" width="4" height="8" rx="1"/>
-                  <rect x="8" y="6" width="4" height="12" rx="1"/>
-                  <rect x="14" y="2" width="4" height="16" rx="1"/>
-                </svg>
-              </span>
-              <span className="stat-label">Analytics</span>
-              <span className="stat-dropdown-arrow">
-                <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="2">
-                  <polyline points="3,4.5 6,7.5 9,4.5"/>
-                </svg>
-              </span>
-
-              {/* Dropdown Menu */}
-              <div className="analytics-dropdown-menu">
+              <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                <rect x="2" y="10" width="4" height="8" rx="1"/><rect x="8" y="6" width="4" height="12" rx="1"/><rect x="14" y="2" width="4" height="16" rx="1"/>
+              </svg>
+              <div className="cs-dropdown-menu">
                 <button className="analytics-dropdown-item" onClick={() => { setIsAnalyticsOpen(true); setAnalyticsMenuOpen(false) }}>
-                  <span className="analytics-dropdown-icon">
-                    <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2">
-                      <rect x="2" y="10" width="4" height="8" rx="1"/>
-                      <rect x="8" y="6" width="4" height="12" rx="1"/>
-                      <rect x="14" y="2" width="4" height="16" rx="1"/>
-                    </svg>
-                  </span>
+                  <span className="analytics-dropdown-icon"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="10" width="4" height="8" rx="1"/><rect x="8" y="6" width="4" height="12" rx="1"/><rect x="14" y="2" width="4" height="16" rx="1"/></svg></span>
                   <span>Dashboard</span>
                 </button>
                 <button className="analytics-dropdown-item" onClick={() => { setIsDigestOpen(true); setAnalyticsMenuOpen(false) }}>
-                  <span className="analytics-dropdown-icon">
-                    <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2">
-                      <rect x="3" y="2" width="14" height="16" rx="2"/>
-                      <line x1="6" y1="6" x2="14" y2="6"/>
-                      <line x1="6" y1="10" x2="14" y2="10"/>
-                      <line x1="6" y1="14" x2="10" y2="14"/>
-                    </svg>
-                  </span>
+                  <span className="analytics-dropdown-icon"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="2" width="14" height="16" rx="2"/><line x1="6" y1="6" x2="14" y2="6"/><line x1="6" y1="10" x2="14" y2="10"/><line x1="6" y1="14" x2="10" y2="14"/></svg></span>
                   <span>Digest</span>
                 </button>
                 <button className="analytics-dropdown-item" onClick={() => { setIsReportsOpen(true); setAnalyticsMenuOpen(false) }}>
-                  <span className="analytics-dropdown-icon">
-                    <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2">
-                      <rect x="2" y="2" width="6" height="6" rx="1"/>
-                      <rect x="12" y="2" width="6" height="6" rx="1"/>
-                      <rect x="2" y="12" width="6" height="6" rx="1"/>
-                      <rect x="12" y="12" width="6" height="6" rx="1"/>
-                    </svg>
-                  </span>
+                  <span className="analytics-dropdown-icon"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="2" width="6" height="6" rx="1"/><rect x="12" y="2" width="6" height="6" rx="1"/><rect x="2" y="12" width="6" height="6" rx="1"/><rect x="12" y="12" width="6" height="6" rx="1"/></svg></span>
                   <span>Reports</span>
                 </button>
                 <button className="analytics-dropdown-item" onClick={() => { setIsComparisonOpen(true); setAnalyticsMenuOpen(false) }}>
-                  <span className="analytics-dropdown-icon">
-                    <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2">
-                      <rect x="2" y="4" width="6" height="12" rx="1"/>
-                      <rect x="12" y="4" width="6" height="12" rx="1"/>
-                    </svg>
-                  </span>
+                  <span className="analytics-dropdown-icon"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="4" width="6" height="12" rx="1"/><rect x="12" y="4" width="6" height="12" rx="1"/></svg></span>
                   <span>Compare</span>
                 </button>
               </div>
             </div>
-            {/* Contracts - next to Analytics */}
-            {isUserAllowed && activeTab !== 'events' && activeTab !== 'targets' && (
-              <div className="stat-item stat-contracts" onClick={() => setIsContractDashboardOpen(true)} title="Contract overview">
-                <span className="stat-icon">
-                  <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <rect x="3" y="2" width="14" height="16" rx="2"/>
-                    <line x1="6" y1="6" x2="14" y2="6"/>
-                    <line x1="6" y1="10" x2="14" y2="10"/>
-                    <line x1="6" y1="14" x2="10" y2="14"/>
-                    <circle cx="14" cy="14" r="3" fill="none"/>
-                    <line x1="12.5" y1="14" x2="15.5" y2="14"/>
-                    <line x1="14" y1="12.5" x2="14" y2="15.5"/>
-                  </svg>
-                </span>
-                <span className="stat-label">Contracts</span>
-              </div>
-            )}
+
+            {/* Contracts */}
             {isUserAllowed && (
-              <div className="stat-item stat-bulk-edit" onClick={() => setIsBulkEditOpen(true)} title="Bulk edit programs">
-                <span className="stat-icon">
-                  <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-                    <rect x="2" y="2" width="16" height="16" rx="2"/>
-                    <line x1="2" y1="7" x2="18" y2="7"/>
-                    <line x1="2" y1="12" x2="18" y2="12"/>
-                    <line x1="7" y1="2" x2="7" y2="18"/>
-                    <line x1="13" y1="2" x2="13" y2="18"/>
-                  </svg>
-                </span>
-                <span className="stat-label">Bulk Edit</span>
-              </div>
+              <button className="cs-action-btn" title="Contracts" onClick={() => setIsContractDashboardOpen(true)}>
+                <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <rect x="3" y="2" width="14" height="16" rx="2"/><line x1="6" y1="6" x2="14" y2="6"/><line x1="6" y1="10" x2="14" y2="10"/><line x1="6" y1="14" x2="10" y2="14"/>
+                </svg>
+              </button>
             )}
-            {/* School Directory */}
-            <div className="stat-item stat-directory"
+
+            {/* Bulk Edit */}
+            {isUserAllowed && (
+              <button className="cs-action-btn" title="Bulk Edit" onClick={() => setIsBulkEditOpen(true)}>
+                <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                  <rect x="2" y="2" width="16" height="16" rx="2"/><line x1="2" y1="7" x2="18" y2="7"/><line x1="2" y1="12" x2="18" y2="12"/><line x1="7" y1="2" x2="7" y2="18"/><line x1="13" y1="2" x2="13" y2="18"/>
+                </svg>
+              </button>
+            )}
+
+            {/* Directory */}
+            <button className="cs-action-btn" title="Directory"
               onClick={() => setShowSchoolDirectory(v => !v)}
-              onTouchEnd={(e) => { e.preventDefault(); setShowSchoolDirectory(v => !v) }}
-              title="School Directory">
-              <span className="stat-icon">
-                <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <rect x="3" y="2" width="14" height="16" rx="1"/>
-                  <line x1="7" y1="7" x2="13" y2="7"/>
-                  <line x1="7" y1="10" x2="13" y2="10"/>
-                  <line x1="7" y1="13" x2="11" y2="13"/>
-                </svg>
-              </span>
-              <span className="stat-label">Directory</span>
-            </div>
-            {/* Map Labels toggle */}
-            <div className={`stat-item stat-labels${showMapLabels ? ' active' : ''}`}
+              onTouchEnd={(e) => { e.preventDefault(); setShowSchoolDirectory(v => !v) }}>
+              <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="3" y="2" width="14" height="16" rx="1"/><line x1="7" y1="7" x2="13" y2="7"/><line x1="7" y1="10" x2="13" y2="10"/><line x1="7" y1="13" x2="11" y2="13"/>
+              </svg>
+            </button>
+
+            {/* Labels */}
+            <button className={`cs-action-btn${showMapLabels ? ' active' : ''}`} title="Labels"
               onClick={() => setShowMapLabels(v => !v)}
-              onTouchEnd={(e) => { e.preventDefault(); setShowMapLabels(v => !v) }}
-              title="Toggle school name labels on map">
-              <span className="stat-icon">
-                <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <rect x="2" y="6" width="10" height="8" rx="1"/>
-                  <path d="M12 9l4-2v6l-4-2"/>
-                </svg>
-              </span>
-              <span className="stat-label">Labels</span>
-            </div>
+              onTouchEnd={(e) => { e.preventDefault(); setShowMapLabels(v => !v) }}>
+              <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="2" y="6" width="10" height="8" rx="1"/><path d="M12 9l4-2v6l-4-2"/>
+              </svg>
+            </button>
+
             {/* Export */}
-            <div className="stat-item stat-export"
+            <button className="cs-action-btn" title="Export"
               onClick={() => setShowExportMenu(true)}
               onTouchEnd={(e) => { e.preventDefault(); setShowExportMenu(true) }}>
-              <span className="stat-icon">
-                {isExporting ? '...' : (
-                  <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M10 3v10"/>
-                    <polyline points="6,9 10,13 14,9"/>
-                    <path d="M3 14v3a1 1 0 001 1h12a1 1 0 001-1v-3"/>
-                  </svg>
-                )}
-              </span>
-              <span className="stat-label">Export</span>
-            </div>
-            {/* Data Dropdown - Archive & Backup (logged in users only) */}
+              <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M10 3v10"/><polyline points="6,9 10,13 14,9"/><path d="M3 14v3a1 1 0 001 1h12a1 1 0 001-1v-3"/>
+              </svg>
+            </button>
+
+            {/* Data dropdown */}
             {isUserAllowed && (
               <div
-                className={`stat-item stat-analytics-dropdown stat-data-dropdown ${dataMenuOpen ? 'open' : ''}`}
+                className={`cs-action-btn cs-dropdown${dataMenuOpen ? ' open' : ''}`}
                 onMouseEnter={() => setDataMenuOpen(true)}
                 onMouseLeave={() => setDataMenuOpen(false)}
+                title="Data"
               >
-                <span className="stat-icon">
-                  <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <ellipse cx="10" cy="5" rx="7" ry="3"/>
-                    <path d="M3 5v10c0 1.66 3.13 3 7 3s7-1.34 7-3V5"/>
-                    <path d="M3 10c0 1.66 3.13 3 7 3s7-1.34 7-3"/>
-                  </svg>
-                </span>
-                <span className="stat-label">Data</span>
-                <span className="stat-dropdown-arrow">
-                  <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="2">
-                    <polyline points="3,4.5 6,7.5 9,4.5"/>
-                  </svg>
-                </span>
-
-                {/* Dropdown Menu */}
-                <div className="analytics-dropdown-menu">
+                <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <ellipse cx="10" cy="5" rx="7" ry="3"/><path d="M3 5v10c0 1.66 3.13 3 7 3s7-1.34 7-3V5"/><path d="M3 10c0 1.66 3.13 3 7 3s7-1.34 7-3"/>
+                </svg>
+                <div className="cs-dropdown-menu">
                   <button className="analytics-dropdown-item" onClick={() => { setIsArchiveModalOpen(true); setDataMenuOpen(false) }}>
-                    <span className="analytics-dropdown-icon">
-                      <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <rect x="2" y="3" width="16" height="4" rx="1"/>
-                        <path d="M3 7v9a1 1 0 001 1h12a1 1 0 001-1V7"/>
-                        <line x1="8" y1="11" x2="12" y2="11"/>
-                      </svg>
-                    </span>
+                    <span className="analytics-dropdown-icon"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="3" width="16" height="4" rx="1"/><path d="M3 7v9a1 1 0 001 1h12a1 1 0 001-1V7"/><line x1="8" y1="11" x2="12" y2="11"/></svg></span>
                     <span>Archive ({archivedPrograms.length})</span>
                   </button>
                   <button className="analytics-dropdown-item" onClick={() => { handleBackupAccess(); setDataMenuOpen(false) }}>
-                    <span className="analytics-dropdown-icon">
-                      <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z" transform="scale(0.85) translate(1,1)"/>
-                        <polyline points="14,2 14,8 20,8" transform="scale(0.85) translate(1,1)"/>
-                        <line x1="8" y1="13" x2="14" y2="13" transform="scale(0.85) translate(1,1)"/>
-                        <line x1="8" y1="17" x2="14" y2="17" transform="scale(0.85) translate(1,1)"/>
-                      </svg>
-                    </span>
+                    <span className="analytics-dropdown-icon"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z" transform="scale(0.85) translate(1,1)"/><polyline points="14,2 14,8 20,8" transform="scale(0.85) translate(1,1)"/></svg></span>
                     <span>Backup</span>
                   </button>
                 </div>
               </div>
             )}
+
+            {/* More Filters */}
+            <button className={`cs-action-btn${showFilters ? ' active' : ''}`} title="More Filters"
+              onClick={() => setShowFilters(!showFilters)}>
+              <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                <line x1="3" y1="5" x2="17" y2="5"/><line x1="6" y1="10" x2="14" y2="10"/><line x1="9" y1="15" x2="11" y2="15"/>
+              </svg>
+            </button>
+
           </div>
+        )}
+        </div>{/* end cs-row2 */}
+
+      </div>{/* end command-strip */}
+
+      {/* Advanced filters — collapsible strip */}
+      {showFilters && activeTab !== 'events' && activeTab !== 'targets' && user && (
+        <div className="cs-advanced-filters">
+          <div className="filter-box">
+            <select value={filterConference} onChange={(e) => setFilterConference(e.target.value)} className="region-filter">
+              <option value="all">All Conferences</option>
+              {uniqueConferences.map(conf => <option key={conf} value={conf}>{conf}</option>)}
+            </select>
+          </div>
+          <div className="filter-box">
+            <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} className="region-filter">
+              <option value="name">Sort: Name</option>
+              <option value="region">Sort: Region</option>
+              <option value="state">Sort: State</option>
+              <option value="conference">Sort: Conference</option>
+            </select>
+          </div>
+          {(searchQuery || selectedRegion !== 'all' || filterConference !== 'all' || filterGender !== 'Boys' || filterTeamType !== 'all') && (
+            <button className="cs-clear-filters" onClick={() => {
+              setSearchQuery(''); setSelectedRegion('all'); setFilterConference('all');
+              setFilterGender('Boys'); setFilterTeamType('all'); setSortBy('name')
+            }}>Clear all</button>
+          )}
         </div>
       )}
 
-      {/* Tab Navigation */}
-      <nav className="tabs">
-        {TABS.map(tab => (
-          <button
-            key={tab.id}
-            className={`tab ${activeTab === tab.id ? 'active' : ''}`}
-            onClick={() => setActiveTab(tab.id)}
-          >
-            <img src={tab.icon} alt="" className="tab-icon" />
-            <span className="tab-name">{tab.name}</span>
-          </button>
-        ))}
-      </nav>
-
-      {/* Search and Filter Bar (programs only, requires login except targets which has its own gate) */}
-      {activeTab !== 'events' && activeTab !== 'targets' && user && <div className="toolbar">
-        <div className="search-box">
-          <input
-            type="text"
-            placeholder="Search programs, cities, coaches..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="search-input"
-          />
-          {searchQuery && (
-            <button className="clear-search" onClick={() => setSearchQuery('')}>
-              &times;
-            </button>
-          )}
-        </div>
-
-        {activeTab !== 'football' && (
-          <div className="gender-filter-pills">
-            {['Boys', 'Girls', 'all'].map(g => (
-              <button
-                key={g}
-                className={`gender-pill ${filterGender === g ? 'active' : ''}`}
-                onClick={() => setFilterGender(g)}
-              >
-                {g === 'all' ? 'All' : g}
-              </button>
-            ))}
-          </div>
-        )}
-
-
-        {isUserAllowed && activeTab !== 'targets' && (
-          <button
-            className={`contract-layer-toggle-btn${showContractMapLayer ? ' active' : ''}`}
-            onClick={() => setShowContractMapLayer(v => !v)}
-            title="Toggle contract status map layer"
-          >
-            <span className="contract-layer-dot contract-layer-dot-expiring" />
-            <span className="contract-layer-dot contract-layer-dot-active" />
-            <span className="contract-layer-dot contract-layer-dot-none" />
-            {showContractMapLayer ? 'Contracts On' : 'Contracts'}
-          </button>
-        )}
-
-        <button className="filter-toggle-btn" onClick={() => setShowFilters(!showFilters)}>
-          {showFilters ? 'Less Filters' : 'More Filters'}
-        </button>
-
-        {showFilters && (
-          <div className="advanced-filters">
-            <div className="filter-box">
-              <select
-                value={filterConference}
-                onChange={(e) => setFilterConference(e.target.value)}
-                className="region-filter"
-              >
-                <option value="all">All Conferences</option>
-                {uniqueConferences.map(conf => (
-                  <option key={conf} value={conf}>{conf}</option>
-                ))}
-              </select>
-            </div>
-
-            <div className="filter-box">
-              <select
-                value={sortBy}
-                onChange={(e) => setSortBy(e.target.value)}
-                className="region-filter"
-              >
-                <option value="name">Sort: Name</option>
-                <option value="region">Sort: Region</option>
-                <option value="state">Sort: State</option>
-                <option value="conference">Sort: Conference</option>
-              </select>
-            </div>
-          </div>
-        )}
-
-        {(searchQuery || selectedRegion !== 'all' || filterConference !== 'all' || filterGender !== 'Boys' || filterTeamType !== 'all') && (
-          <div className="filter-info">
-            Showing {filteredPrograms.length} of {programs.length} programs
-            {filterGender !== 'Boys' && <span className="filter-tag">{filterGender === 'all' ? 'All' : filterGender}</span>}
-            {filterTeamType !== 'all' && <span className="filter-tag">{filterTeamType}</span>}
-            <button className="clear-filters" onClick={() => {
-              setSearchQuery('')
-              setSelectedRegion('all')
-              setFilterConference('all')
-              setFilterGender('Boys')
-              setFilterTeamType('all')
-              setSortBy('name')
-            }}>
-              Clear filters
-            </button>
-          </div>
-        )}
-      </div>}
 
       <main className="main">
         {activeTab === 'targets' ? (
@@ -4272,11 +4877,20 @@ function App() {
                           </svg>
                           Renewals (Expiring Next Year) CSV
                         </button>
+                        <button className="td-export-option" onClick={handleExportTargetsPDF}>
+                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                            <polyline points="14 2 14 8 20 8"/>
+                            <line x1="16" y1="13" x2="8" y2="13"/>
+                            <line x1="16" y1="17" x2="8" y2="17"/>
+                            <polyline points="10 9 9 9 8 9"/>
+                          </svg>
+                          Targets Pipeline PDF
+                        </button>
                       </div>
                     )}
                   </div>
                 )}
-
                 {isUserAllowed && (
                   <button className="td-add-btn" onClick={() => setIsTargetFormOpen(true)}>
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
@@ -4331,8 +4945,8 @@ function App() {
             ) : targetDashboardView === 'dashboard' ? (
               /* NEW: Dashboard View with Hot Targets + Mini Kanban + Activity */
               <div className="td-dashboard">
-                {/* Main Grid: Left (Pipeline + Activity) | Right (Hot Targets) | Form (when open) */}
-                <div className="td-dashboard-main">
+                {/* Main Grid: Left (Pipeline + Activity) | Center (Hot Targets) | Right (Map) */}
+                <div className="td-dashboard-main td-dashboard-main--with-map">
                   {/* Left Column: Pipeline Overview + Activity Feed */}
                   <div className="td-dashboard-left">
                     {/* Mini Pipeline Overview */}
@@ -4510,26 +5124,63 @@ function App() {
                     </section>
                   </div>
 
-                </div>
+                  {/* Right Column: Target Map */}
+                  <div className="td-dashboard-map-col">
+                    <section className="td-section td-map-section" style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+                      <div className="td-section-header">
+                        <h3>Target Map</h3>
+                        <button className="td-section-link" onClick={() => setTargetDashboardView('map')}>Full Map →</button>
+                      </div>
+                      <div className="td-mini-map-wrap">
+                        <MapContainer
+                          key="targets-dashboard-mini"
+                          center={mapCenter}
+                          zoom={3.5}
+                          className="td-mini-map"
+                          zoomControl={false}
+                          scrollWheelZoom={false}
+                          dragging={false}
+                          doubleClickZoom={false}
+                          attributionControl={false}
+                        >
+                          <DynamicTileLayer darkMode={darkMode} />
+                          {filteredTargetPrograms.map(target => (
+                            target && target.coordinates && (
+                              <Marker
+                                key={target.id}
+                                position={target.coordinates}
+                                icon={L.divIcon({
+                                  className: 'target-marker',
+                                  html: `<div class="target-marker-icon" style="border-color: ${PIPELINE_STATUSES.find(s => s.id === target.status)?.color || '#6b7280'}">
+                                    ${target.logo ? `<img src="${target.logo}" alt="" />` : '<span>T</span>'}
+                                  </div>`,
+                                  iconSize: [28, 28],
+                                  iconAnchor: [14, 28],
+                                  popupAnchor: [0, -28]
+                                })}
+                                eventHandlers={{ click: () => setSelectedTargetProgram(target) }}
+                              />
+                            )
+                          ))}
+                        </MapContainer>
+                      </div>
+                      {/* Regional Distribution - now inside map column */}
+                      <div className="td-region-grid td-region-grid--compact">
+                        {Object.entries(REGIONS).map(([region, data]) => {
+                          const count = targetPrograms.filter(t => t.region === region).length
+                          return (
+                            <div key={region} className="td-region-item" style={{ '--region-color': data.color }}>
+                              <span className="td-region-dot" />
+                              <span className="td-region-name">{region}</span>
+                              <span className="td-region-count">{count}</span>
+                            </div>
+                          )
+                        })}
+                      </div>
+                    </section>
+                  </div>
 
-                {/* Regional Distribution - Below main grid */}
-                <section className="td-section td-region-section">
-                  <div className="td-section-header">
-                    <h3>Regional Distribution</h3>
-                  </div>
-                  <div className="td-region-grid">
-                    {Object.entries(REGIONS).map(([region, data]) => {
-                      const count = targetPrograms.filter(t => t.region === region).length
-                      return (
-                        <div key={region} className="td-region-item" style={{ '--region-color': data.color }}>
-                          <span className="td-region-dot" />
-                          <span className="td-region-name">{region}</span>
-                          <span className="td-region-count">{count}</span>
-                        </div>
-                      )
-                    })}
-                  </div>
-                </section>
+                </div>
               </div>
             ) : targetDashboardView === 'kanban' ? (
               /* Improved Kanban Pipeline View with Drag & Drop */
@@ -4761,13 +5412,17 @@ function App() {
               target={selectedTargetProgram}
               sport={targetsSport}
               isOpen={!!selectedTargetProgram}
-              onClose={() => setSelectedTargetProgram(null)}
+              onClose={() => { setSelectedTargetProgram(null); setTargetDetailInitialTab('info'); setTargetDetailFocusItemId(null) }}
               isUserAllowed={isUserAllowed}
               user={user}
-              onEdit={(t) => { setSelectedTargetProgram(null); openEditTargetForm(t) }}
-              onDelete={(id) => { setSelectedTargetProgram(null); handleDeleteTargetProgram(id) }}
+              onEdit={(t) => { setSelectedTargetProgram(null); setTargetDetailInitialTab('info'); setTargetDetailFocusItemId(null); openEditTargetForm(t) }}
+              onDelete={(id) => { setSelectedTargetProgram(null); setTargetDetailInitialTab('info'); setTargetDetailFocusItemId(null); handleDeleteTargetProgram(id) }}
               onStatusChange={handleUpdateTargetStatus}
               allowedUsers={allowedUsers}
+              initialTab={targetDetailInitialTab}
+              focusActionItemId={targetDetailFocusItemId}
+              onConvert={(t) => handleConvertToProgram(t, true)}
+              onConvertNotSelect={(t) => handleConvertToProgram(t, false)}
             />
 
               </>
@@ -5161,7 +5816,7 @@ function App() {
             {showSchoolDirectory && (
               <SchoolDirectoryPanel
                 programs={filteredPrograms}
-                sport={activeTab}
+                sport={sportKey}
                 gender={filterGender}
                 onClose={() => setShowSchoolDirectory(false)}
                 onExport={handleExportDirectory}
@@ -5171,7 +5826,7 @@ function App() {
             <DetailPanel
               program={selectedProgram}
               mtZionPrograms={selectedMtZionGroup}
-              sport={activeTab}
+              sport={sportKey}
               isOpen={!!selectedProgram}
               onClose={() => { setSelectedProgram(null); setSelectedMtZionGroup(null) }}
               isUserAllowed={isUserAllowed}
@@ -5181,10 +5836,28 @@ function App() {
             />
           </div>
         )}
+
+        {/* Floating status footer — overlays map, does not push content */}
+        <footer className={`footer${activeTab === 'targets' ? ' footer--targets' : ''}`}>
+          {(activeTab === 'basketball' || activeTab === 'football' || activeTab === 'sterling' || activeTab === 'all-football') && (
+            <div className="stier-banner">
+              <span className="stier-text">WELCOME TO THE S-TIER</span>
+            </div>
+          )}
+          <p>
+            {activeTab === 'events'
+              ? `${events.length} events`
+              : activeTab === 'targets'
+              ? `${filteredTargetPrograms.length} target programs`
+              : `${filteredPrograms.length} programs displayed`}
+            {user && ` | Signed in as ${user.email}`}
+          </p>
+        </footer>
+
       </main>
 
       {/* Mobile Bottom Navigation Bar */}
-      <nav className={`mobile-bottom-nav${mobileNavExpanded ? ' expanded' : ''}${mobileSearchOpen ? ' search-open' : ''}`}>
+      <nav className={`mobile-bottom-nav${mobileNavExpanded ? ' expanded' : ''}${mobileSearchOpen ? ' search-open' : ''}`} data-tab={activeTab}>
         {/* Search overlay */}
         {mobileSearchOpen && (
           <div className="mobile-search-overlay">
@@ -5192,13 +5865,13 @@ function App() {
               <input
                 type="text"
                 placeholder="Search programs, cities, coaches..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                value={searchInputValue}
+                onChange={(e) => { setSearchInputValue(e.target.value); setSearchQuery(e.target.value) }}
                 className="mobile-search-input"
                 autoFocus
               />
-              {searchQuery && (
-                <button className="mobile-search-clear" onClick={() => setSearchQuery('')}>
+              {searchInputValue && (
+                <button className="mobile-search-clear" onClick={() => { setSearchInputValue(''); setSearchQuery('') }}>
                   <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2">
                     <line x1="5" y1="5" x2="15" y2="15"/>
                     <line x1="15" y1="5" x2="5" y2="15"/>
@@ -5218,6 +5891,21 @@ function App() {
             <div className="mobile-nav-backdrop" onClick={() => setMobileNavExpanded(false)} />
             <div className="mobile-nav-sheet">
               <div className="mobile-nav-sheet-handle" />
+              {/* Filter summary */}
+              {activeTab !== 'events' && activeTab !== 'targets' && (
+                <div className="mobile-sheet-summary">
+                  <span className="mobile-sheet-count">{filteredPrograms.length}</span>
+                  <span className="mobile-sheet-label">
+                    {filterGender !== 'all' ? filterGender : 'All'}{' '}
+                    {activeTab === 'basketball' ? 'Basketball' : activeTab === 'football' ? 'Mahomes' : activeTab === 'sterling' ? 'Sterling' : activeTab === 'all-football' ? 'All Football' : '3SSB'}{' '}
+                    programs
+                  </span>
+                  {selectedRegion !== 'all' && <span className="mobile-sheet-pill">{selectedRegion}</span>}
+                  {filterConference !== 'all' && <span className="mobile-sheet-pill">{filterConference}</span>}
+                  {searchInputValue && <span className="mobile-sheet-pill">"{searchInputValue}"</span>}
+                </div>
+              )}
+
               <div className="mobile-nav-sheet-header">
                 <h3>Quick Actions</h3>
                 <button className="mobile-nav-sheet-close" onClick={() => setMobileNavExpanded(false)}>
@@ -5228,6 +5916,38 @@ function App() {
                 </button>
               </div>
               <div className="mobile-nav-sheet-items">
+                {/* Theme + Admin in-line at top of items */}
+                <div className="mobile-nav-sheet-display-row">
+                  <button
+                    className={`mobile-nav-sheet-display-btn${darkMode ? ' active' : ''}`}
+                    onClick={() => setDarkMode(!darkMode)}
+                  >
+                    {darkMode ? (
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <circle cx="12" cy="12" r="5"/>
+                        <line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/>
+                        <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/>
+                      </svg>
+                    ) : (
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+                      </svg>
+                    )}
+                    <span>{darkMode ? 'Light Mode' : 'Dark Mode'}</span>
+                  </button>
+                  {isUserAllowed && (
+                    <button
+                      className="mobile-nav-sheet-display-btn"
+                      onClick={() => { setIsAdminPanelOpen(true); setMobileNavExpanded(false) }}
+                    >
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <circle cx="12" cy="8" r="4"/><path d="M6 20v-2a6 6 0 0 1 12 0v2"/>
+                      </svg>
+                      <span>Admin</span>
+                    </button>
+                  )}
+                </div>
+                <div className="mobile-nav-sheet-divider" />
                 <button className="mobile-nav-sheet-item" onClick={() => { setIsAnalyticsOpen(true); setMobileNavExpanded(false) }}>
                   <span className="mobile-nav-sheet-icon">
                     <svg width="24" height="24" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2">
@@ -5302,6 +6022,86 @@ function App() {
                   </span>
                   <span>Export</span>
                 </button>
+                {user && (
+                  <button className="mobile-nav-sheet-item" onClick={() => { setIsPushSetupOpen(true); setMobileNavExpanded(false) }}>
+                    <span className="mobile-nav-sheet-icon">
+                      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+                        <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+                      </svg>
+                    </span>
+                    <span>Phone Alerts</span>
+                  </button>
+                )}
+                {activeTab !== 'football' && activeTab !== 'sterling' && activeTab !== 'all-football' && activeTab !== 'events' && activeTab !== 'targets' && (
+                  <>
+                    <div className="mobile-nav-sheet-divider" />
+                    <div className="mobile-nav-sheet-label">Gender</div>
+                    <div className="mobile-gender-row">
+                      {['Boys', 'Girls', 'all'].map(g => (
+                        <button
+                          key={g}
+                          className={`mobile-gender-btn${filterGender === g ? ' active' : ''}`}
+                          onClick={() => { setFilterGender(g); setMobileNavExpanded(false) }}
+                        >
+                          {g === 'all' ? 'All' : g}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
+                {/* Map tools: Contracts Layer, Bulk Edit, Directory, Labels — hidden on Targets/Events */}
+                {activeTab !== 'targets' && activeTab !== 'events' && (
+                  <>
+                    <div className="mobile-nav-sheet-divider" />
+                    {isUserAllowed && (
+                      <button
+                        className={`mobile-nav-sheet-item${showContractMapLayer ? ' active' : ''}`}
+                        onClick={() => { setShowContractMapLayer(v => !v); setMobileNavExpanded(false) }}
+                      >
+                        <span className="mobile-nav-sheet-icon">
+                          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                            <polyline points="14 2 14 8 20 8"/>
+                          </svg>
+                        </span>
+                        <span>Contracts Layer {showContractMapLayer ? 'On' : 'Off'}</span>
+                      </button>
+                    )}
+                    {isUserAllowed && (
+                      <button className="mobile-nav-sheet-item" onClick={() => { setIsBulkEditOpen(true); setMobileNavExpanded(false) }}>
+                        <span className="mobile-nav-sheet-icon">
+                          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+                            <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+                          </svg>
+                        </span>
+                        <span>Bulk Edit</span>
+                      </button>
+                    )}
+                    <button className="mobile-nav-sheet-item" onClick={() => { setShowSchoolDirectory(v => !v); setMobileNavExpanded(false) }}>
+                      <span className="mobile-nav-sheet-icon">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                          <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/>
+                          <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>
+                        </svg>
+                      </span>
+                      <span>Directory</span>
+                    </button>
+                    <button
+                      className={`mobile-nav-sheet-item${showMapLabels ? ' active' : ''}`}
+                      onClick={() => { setShowMapLabels(v => !v); setMobileNavExpanded(false) }}
+                    >
+                      <span className="mobile-nav-sheet-icon">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                          <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/>
+                          <line x1="7" y1="7" x2="7.01" y2="7"/>
+                        </svg>
+                      </span>
+                      <span>Labels {showMapLabels ? 'On' : 'Off'}</span>
+                    </button>
+                  </>
+                )}
                 <div className="mobile-nav-sheet-divider" />
                 <button
                   className={`mobile-nav-sheet-item${compactMode ? ' active' : ''}`}
@@ -5317,6 +6117,14 @@ function App() {
                   <span>Compact Mode {compactMode ? 'On' : 'Off'}</span>
                 </button>
               </div>
+              {/* Sign Out — small, tucked at bottom right */}
+              {user && (
+                <div className="mobile-nav-sheet-signout-row">
+                  <button className="mobile-nav-sheet-signout-btn" onClick={() => { logOut(); setMobileNavExpanded(false) }}>
+                    Sign Out
+                  </button>
+                </div>
+              )}
             </div>
           </>
         )}
@@ -5344,30 +6152,36 @@ function App() {
               <line x1="5" y1="12" x2="19" y2="12"/>
             </svg>
           </button>
-          <button
-            className={`mobile-nav-btn${darkMode ? ' active' : ''}`}
-            onClick={() => setDarkMode(!darkMode)}
-            title="Theme"
-          >
-            {darkMode ? (
+          {user ? (
+            <button
+              className={`mobile-nav-btn mobile-nav-btn--inbox${isInboxOpen ? ' active' : ''}`}
+              onClick={() => setIsInboxOpen(o => !o)}
+              title="Inbox"
+              style={{ position: 'relative' }}
+            >
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <circle cx="12" cy="12" r="5"/>
-                <line x1="12" y1="1" x2="12" y2="3"/>
-                <line x1="12" y1="21" x2="12" y2="23"/>
-                <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/>
-                <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
-                <line x1="1" y1="12" x2="3" y2="12"/>
-                <line x1="21" y1="12" x2="23" y2="12"/>
-                <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/>
-                <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
+                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+                <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
               </svg>
-            ) : (
+              {userNotifications.filter(n => !n.read).length > 0 && (
+                <span className="mobile-nav-badge">{userNotifications.filter(n => !n.read).length}</span>
+              )}
+              <span>Inbox</span>
+            </button>
+          ) : (
+            <button
+              className="mobile-nav-btn"
+              onClick={() => setIsAuthModalOpen(true)}
+              title="Sign In"
+            >
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+                <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/>
+                <polyline points="10 17 15 12 10 7"/>
+                <line x1="15" y1="12" x2="3" y2="12"/>
               </svg>
-            )}
-            <span>Theme</span>
-          </button>
+              <span>Sign In</span>
+            </button>
+          )}
           <button
             className="mobile-nav-btn"
             onClick={() => setMobileNavExpanded(true)}
@@ -5383,30 +6197,15 @@ function App() {
         </div>
       </nav>
 
-      <footer className="footer">
-        {(activeTab === 'basketball' || activeTab === 'football') && (
-          <div className="stier-banner">
-            <span className="stier-text">WELCOME TO THE S-TIER</span>
-          </div>
-        )}
-        <p>
-          {activeTab === 'events'
-            ? `${events.length} events`
-            : activeTab === 'targets'
-            ? `${filteredTargetPrograms.length} target programs`
-            : `${filteredPrograms.length} programs displayed`}
-          {user && ` | Signed in as ${user.email}`}
-        </p>
-      </footer>
-
       <AddProgramForm
         isOpen={isFormOpen}
         onClose={closeForm}
         onAdd={handleAddProgram}
         onEdit={handleEditProgram}
-        sport={activeTab}
+        sport={sportKey}
         editProgram={editingProgram}
         user={user}
+        defaultLevel={activeTab === 'sterling' ? 'Gold' : activeTab === 'football' ? 'Mahomes' : ''}
       />
 
       <AuthModal
@@ -5419,7 +6218,7 @@ function App() {
         isOpen={!!historyProgram}
         onClose={() => setHistoryProgram(null)}
         program={historyProgram}
-        sport={activeTab}
+        sport={sportKey}
       />
 
       <AdminPanel
@@ -5465,7 +6264,30 @@ function App() {
         isOpen={isInboxOpen}
         onClose={() => setIsInboxOpen(false)}
         user={user}
+        onNavigateToTarget={({ targetId, sport: notifSport, actionItemId }) => {
+          const sport = notifSport || targetsSport
+          setActiveTab('targets')
+          if (sport !== targetsSport) setTargetsSport(sport)
+          // If the right sport is already loaded, open immediately
+          if (loadedTargetsSport === sport) {
+            const target = targetPrograms.find(t => t.id === targetId)
+            if (target) {
+              setSelectedTargetProgram(target)
+              setTargetDetailInitialTab('actions')
+              setTargetDetailFocusItemId(actionItemId || null)
+            } else {
+              toast.error('That target no longer exists — it may have been removed.')
+            }
+          } else {
+            // List loading or switching sport — store and open once it arrives
+            setPendingTargetNav({ targetId, sport, actionItemId: actionItemId || null })
+          }
+        }}
       />
+
+      {isPushSetupOpen && user && (
+        <PushAlertSetup user={user} onClose={() => setIsPushSetupOpen(false)} />
+      )}
 
       <AddEventForm
         isOpen={isEventFormOpen}
@@ -5475,6 +6297,19 @@ function App() {
         editEvent={editingEvent}
         allPrograms={programs}
       />
+
+      {isUserAllowed && activeTab === 'targets' && (
+        <button
+          className="td-fab"
+          onClick={() => setIsTargetFormOpen(true)}
+          aria-label="Add target"
+        >
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+            <line x1="12" y1="5" x2="12" y2="19"/>
+            <line x1="5" y1="12" x2="19" y2="12"/>
+          </svg>
+        </button>
+      )}
 
       <AddTargetForm
         isOpen={isTargetFormOpen}
@@ -5529,6 +6364,44 @@ function App() {
                   <span>Export Report (PDF)</span>
                 </button>
               )}
+              {(activeTab === 'football' || activeTab === 'sterling' || activeTab === 'all-football') && (
+                <button className="export-modal-btn" onClick={handleExportMahomesDeck}>
+                  <span className="export-modal-icon">
+                    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M4 2h8l4 4v12a1 1 0 01-1 1H4a1 1 0 01-1-1V3a1 1 0 011-1z"/>
+                      <polyline points="12,2 12,6 16,6"/>
+                      <circle cx="10" cy="13" r="3" strokeWidth="1.5"/>
+                      <path d="M10 11v2l1 1" strokeWidth="1.5"/>
+                    </svg>
+                  </span>
+                  <span>Mahomes Deck (PDF)</span>
+                </button>
+              )}
+              {activeTab === 'basketball' && isUserAllowed && (
+                <button className="export-modal-btn" onClick={handleExportTargetsRenewals}>
+                  <span className="export-modal-icon">
+                    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/>
+                    </svg>
+                  </span>
+                  <span>Targets + Renewals (PDF)</span>
+                </button>
+              )}
+              {activeTab !== 'events' && activeTab !== 'targets' && (
+                <button className="export-modal-btn" onClick={handleDownloadLogos}>
+                  <span className="export-modal-icon">
+                    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <rect x="2" y="2" width="6" height="6" rx="1"/>
+                      <rect x="12" y="2" width="6" height="6" rx="1"/>
+                      <rect x="2" y="12" width="6" height="6" rx="1"/>
+                      <rect x="12" y="12" width="6" height="6" rx="1"/>
+                      <polyline points="10,13 10,18 8,16"/>
+                      <polyline points="10,18 12,16"/>
+                    </svg>
+                  </span>
+                  <span>Download Logos (ZIP)</span>
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -5539,7 +6412,7 @@ function App() {
         onClose={() => setIsAnalyticsOpen(false)}
         programs={programs}
         events={events}
-        sport={activeTab}
+        sport={sportKey}
       />
 
       <DigestModal
@@ -5547,7 +6420,7 @@ function App() {
         onClose={() => setIsDigestOpen(false)}
         programs={programs}
         events={events}
-        sport={activeTab}
+        sport={sportKey}
       />
 
       <ReportsModal
@@ -5555,7 +6428,7 @@ function App() {
         onClose={() => setIsReportsOpen(false)}
         programs={programs}
         events={events}
-        sport={activeTab}
+        sport={sportKey}
         allContractDetails={allContractDetails}
       />
 
@@ -5571,7 +6444,7 @@ function App() {
         archivedPrograms={archivedPrograms}
         onRestore={handleRestoreProgram}
         onDelete={handlePermanentDelete}
-        sport={activeTab}
+        sport={sportKey}
       />
 
       <BulkEditModal
@@ -5580,7 +6453,7 @@ function App() {
         programs={programs}
         onSave={handleEditProgram}
         onDelete={handleBulkDeleteProgram}
-        sport={activeTab}
+        sport={sportKey}
       />
 
       <ContractDashboard
@@ -5588,7 +6461,12 @@ function App() {
         onClose={() => setIsContractDashboardOpen(false)}
         programs={programs}
         allContractDetails={allContractDetails}
-        sport={activeTab}
+        sport={sportKey}
+        user={user}
+        onUpdateContract={async (programId, details) => {
+          const { updateContractDetails } = await import('./firebase')
+          await updateContractDetails(sportKey, programId, details, user?.email)
+        }}
       />
 
       <CompetitorEventsModal

@@ -103,7 +103,7 @@ function buildEmail({ fromUser, actionText, targetName, dueDate, sport, hasAttac
             <table cellpadding="0" cellspacing="0">
               <tr>
                 <td style="background:#E500A4;padding:0;">
-                  <a href="https://select-map.vercel.app" style="display:block;font-family:'Arial Narrow',Arial,sans-serif;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:2px;color:#ffffff;text-decoration:none;padding:12px 24px;">OPEN SELECT MAP →</a>
+                  <a href="https://adisel3ct.com" style="display:block;font-family:'Arial Narrow',Arial,sans-serif;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:2px;color:#ffffff;text-decoration:none;padding:12px 24px;">OPEN SELECT MAP →</a>
                 </td>
               </tr>
             </table>
@@ -125,6 +125,21 @@ function buildEmail({ fromUser, actionText, targetName, dueDate, sport, hasAttac
   </table>
 </body>
 </html>`
+}
+
+function buildPlainText({ fromUser, actionText, targetName, dueDate, sport, hasAttachment }) {
+  const fromName = fromUser.split('@')[0]
+  const sportLabel = (sport || 'basketball').toUpperCase()
+  let text = `ADI SEL3CT ${sportLabel}\n`
+  text += `Action Item — You Were Tagged\n\n`
+  text += `${fromName.toUpperCase()} TAGGED YOU`
+  if (targetName) text += ` · ${targetName}`
+  text += `\n\n${actionText}`
+  if (dueDate) text += `\n\nDue: ${dueDate}`
+  if (hasAttachment) text += `\n\n[File attached — open Select Map to view]`
+  text += `\n\nOpen the map: https://adisel3ct.com\n`
+  text += `\nSent by ${fromUser}`
+  return text
 }
 
 export default async function handler(req, res) {
@@ -201,6 +216,7 @@ export default async function handler(req, res) {
       to: toEmail,
       subject: `${callerEmail.split('@')[0]} tagged you on an action item${targetName ? ` · ${targetName}` : ''}`,
       html: buildEmail({ fromUser: callerEmail, actionText, targetName, dueDate, sport, hasAttachment }),
+      text: buildPlainText({ fromUser: callerEmail, actionText, targetName, dueDate, sport, hasAttachment }),
     })
 
     if (error) {

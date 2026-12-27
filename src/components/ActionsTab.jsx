@@ -38,9 +38,10 @@ function validateAttachmentFile(file) {
  *   pendingItems    – controlled pending buffer from parent (add mode only)
  *   onPendingChange – callback(newItems[]) called when pending buffer changes
  */
-function ActionsTab({ targetId, sport, targetName, user, allowedUsers, isUserAllowed, pendingItems = [], onPendingChange }) {
+function ActionsTab({ targetId, sport, targetName, user, allowedUsers, isUserAllowed, pendingItems = [], onPendingChange, scrollToItemId }) {
   const [actionItems, setActionItems] = useState([])
   const [subscribeError, setSubscribeError] = useState(null)
+  const itemRefs = useRef({})
   const [newActionText, setNewActionText] = useState('')
   const [newActionDue, setNewActionDue] = useState('')
   const [taggedUsers, setTaggedUsers] = useState([])
@@ -63,6 +64,13 @@ function ActionsTab({ targetId, sport, targetName, user, allowedUsers, isUserAll
     })
     return () => unsub()
   }, [targetId, sport])
+
+  // Scroll to a specific action item when navigating from inbox
+  useEffect(() => {
+    if (!scrollToItemId || actionItems.length === 0) return
+    const el = itemRefs.current[scrollToItemId]
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }, [scrollToItemId, actionItems])
 
   const tagSuggestions = useMemo(() => {
     if (!tagInput.trim()) return []
@@ -131,6 +139,18 @@ function ActionsTab({ targetId, sport, targetName, user, allowedUsers, isUserAll
             hasAttachment: !!hasAttachment
           })
         }).then(r => { if (!r.ok) failed++ }).catch(() => { failed++ })
+        // Push notification (best-effort, doesn't count toward failed)
+        fetch('/api/send-push', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+          body: JSON.stringify({
+            toEmail: email,
+            fromUser: user.email,
+            actionText: text,
+            targetName: savedTargetName,
+            sport
+          })
+        }).catch(() => {})
       } else {
         failed++
       }
@@ -338,7 +358,16 @@ function ActionsTab({ targetId, sport, targetName, user, allowedUsers, isUserAll
                   />
                 </div>
                 <div>
-                  <label className="tdp-action-form-label">Tag Colleagues</label>
+                  <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginBottom: '4px' }}>
+                    <label className="tdp-action-form-label" style={{ margin: 0 }}>Tag Colleagues</label>
+                    {user?.email && !taggedUsers.includes(user.email.toLowerCase()) && (
+                      <button
+                        type="button"
+                        className="tdp-tag-me-btn"
+                        onClick={() => setTaggedUsers(prev => [...prev, user.email.toLowerCase()])}
+                      >+ Tag me</button>
+                    )}
+                  </div>
                   <div className="tdp-tag-field" style={{ position: 'relative' }}>
                     <div className="tdp-tag-chips">
                       {taggedUsers.map(email => (
@@ -482,7 +511,7 @@ function ActionsTab({ targetId, sport, targetName, user, allowedUsers, isUserAll
             const savedAttachments = item.attachments || []
             const pendingFiles = item.pendingAttachmentFiles || []
             return (
-              <div key={key} className={`tdp-action-item ${item.done ? 'done' : 'open'}`}>
+              <div key={key} ref={el => { if (item.id) itemRefs.current[item.id] = el }} className={`tdp-action-item ${item.done ? 'done' : 'open'}${item.id === scrollToItemId ? ' highlighted' : ''}`}>
                 <div className="tdp-thread-spine">
                   <div className="tdp-spine-dot" />
                   <div className="tdp-spine-line" />
