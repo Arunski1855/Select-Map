@@ -143,6 +143,9 @@ function InboxDrawer({ isOpen, onClose, user, onNavigateToTarget }) {
                       <span className="inbox-row-title">{title}</span>
                       <span className="inbox-row-time">{formatRowTime(notif.timestamp)}</span>
                     </div>
+                    {notif.fromUser && (
+                      <div className="inbox-row-from">{notif.fromUser.split('@')[0]}</div>
+                    )}
                     {preview && (
                       <div className="inbox-row-preview">{preview}</div>
                     )}

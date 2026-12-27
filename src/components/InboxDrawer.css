@@ -147,7 +147,7 @@
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: #555555;
+  color: #888888;
   padding: 18px 16px 8px 20px;
 }
 
@@ -306,7 +306,7 @@
   font-family: 'adidas FG Compressed', 'Barlow Condensed', 'Arial Narrow', sans-serif;
   font-size: 0.6rem;
   letter-spacing: 0.05em;
-  color: #555555;
+  color: #777777;
   flex-shrink: 0;
   white-space: nowrap;
 }
@@ -315,17 +315,29 @@
   color: #777777;
 }
 
+/* Sender name */
+.inbox-row-from {
+  font-family: 'adidas FG Compressed', 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  font-size: 0.65rem;
+  letter-spacing: 0.06em;
+  color: #666666;
+}
+
+.inbox-row.unread .inbox-row-from {
+  color: #999999;
+}
+
 /* Preview text */
 .inbox-row-preview {
   font-family: 'adidas FG Compressed', 'Barlow Condensed', 'Arial Narrow', sans-serif;
   font-size: 0.8rem;
-  color: #555555;
+  color: #777777;
   line-height: 1.4;
   letter-spacing: 0.02em;
 }
 
 .inbox-row.unread .inbox-row-preview {
-  color: #aaaaaa;
+  color: #bbbbbb;
 }
 
 /* CTA */
@@ -335,7 +347,7 @@
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: #333333;
+  color: #666666;
   margin-top: 2px;
   transition: color 160ms;
 }
