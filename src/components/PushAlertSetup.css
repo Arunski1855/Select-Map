@@ -134,6 +134,22 @@
 .pash-state-dot--on { background: #3ddc84; box-shadow: 0 0 6px #3ddc84; }
 .pash-state-dot--off { background: #ff4040; }
 
+/* Retry link inside error state */
+.pash-retry {
+  background: none;
+  border: none;
+  color: #E500A4;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+  padding: 0;
+  margin-top: 6px;
+  text-decoration: underline;
+}
+
 /* iOS Guide */
 .pash-ios-guide {
   padding: 0 24px;

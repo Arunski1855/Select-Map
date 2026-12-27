@@ -15,6 +15,17 @@ function sanitizeEmailForKey(email) {
   return email.replace(/\./g, '_dot_').replace(/@/g, '_at_').toLowerCase()
 }
 
+// Stable short key from an endpoint URL (last path segment, truncated)
+function endpointToKey(endpoint) {
+  try {
+    const url = new URL(endpoint)
+    const seg = url.pathname.split('/').filter(Boolean).pop() || ''
+    return seg.slice(-24).replace(/[^a-zA-Z0-9_-]/g, '_')
+  } catch {
+    return 'device'
+  }
+}
+
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' })
 
@@ -44,12 +55,15 @@ export default async function handler(req, res) {
   try {
     const app = getAdminApp()
     const db = getDatabase(app)
-    const key = sanitizeEmailForKey(userEmail)
-    await db.ref(`pushSubscriptions/${key}`).set({
-      subscription,
+    const userKey = sanitizeEmailForKey(userEmail)
+    const deviceKey = endpointToKey(subscription.endpoint)
+    // Issue 6: store per-device so enabling on a laptop doesn't disable the phone
+    await db.ref(`pushSubscriptions/${userKey}/${deviceKey}`).set({
+      ...subscription,
+      deviceKey,
       updatedAt: Date.now(),
     })
-    return res.status(200).json({ ok: true })
+    return res.status(200).json({ ok: true, deviceKey })
   } catch (err) {
     console.error('save-push-subscription error:', err)
     return res.status(500).json({ error: 'Internal server error' })

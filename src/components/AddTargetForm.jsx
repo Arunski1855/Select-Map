@@ -208,13 +208,18 @@ function AddTargetForm({ isOpen, onClose, onAdd, onEdit, sport, editTarget, user
                   fromUser: user.email,
                   timestamp: Date.now()
                 }).catch(() => {})
-                user.getIdToken().then(token =>
+                user.getIdToken().then(token => {
                   fetch('/api/send-notification', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
                     body: JSON.stringify({ toEmail: email, fromUser: user.email, actionText: action.text, targetName: formData.name, dueDate: action.dueDate || null, sport })
-                  })
-                ).catch(() => {})
+                  }).catch(() => {})
+                  fetch('/api/send-push', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+                    body: JSON.stringify({ toEmail: email, fromUser: user.email, actionText: action.text, targetName: formData.name, sport })
+                  }).catch(() => {})
+                }).catch(() => {})
               }
             }
           }

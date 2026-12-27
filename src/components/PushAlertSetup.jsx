@@ -2,15 +2,6 @@ import React, { useState } from 'react'
 import { usePushNotifications } from '../hooks/usePushNotifications'
 import './PushAlertSetup.css'
 
-/*
- * Renders either:
- *   • inline=false → modal overlay triggered by clicking the bell icon
- *   • A compact status pill inside the inbox header (future)
- *
- * Shows iOS Home Screen instructions when the user is on Safari/iOS
- * and hasn't installed the PWA yet.
- */
-
 function isIOS() {
   return /iP(hone|od|ad)/.test(navigator.userAgent)
 }
@@ -20,22 +11,26 @@ function isInStandaloneMode() {
 }
 
 export default function PushAlertSetup({ user, onClose }) {
-  const { permission, subscription, swReady, isSubscribing, isSupported, requestAndSubscribe } = usePushNotifications(user)
-  const [step, setStep] = useState('idle') // idle | iosguide | done | denied | unsupported
+  const { permission, subscription, swReady, isSubscribing, isSupported, saveError, requestAndSubscribe } = usePushNotifications(user)
+  const [step, setStep] = useState('idle') // idle | iosguide | done | denied | error | unsupported
 
   const ios = isIOS()
   const standalone = isInStandaloneMode()
+  // Issue 2: check iOS Home Screen requirement first, before PushManager availability
+  // On iPhone Safari in a browser tab, PushManager is undefined — show install guide, not "unsupported"
   const needsInstall = ios && !standalone
 
   const handleEnable = async () => {
-    if (!isSupported) { setStep('unsupported'); return }
+    // Issue 2: needsInstall check comes first regardless of isSupported
     if (needsInstall) { setStep('iosguide'); return }
+    if (!isSupported) { setStep('unsupported'); return }
     const result = await requestAndSubscribe()
     if (result === 'granted') setStep('done')
     else if (result === 'denied') setStep('denied')
+    else if (result === 'error') setStep('error')
   }
 
-  const isEnabled = permission === 'granted' && subscription
+  const isEnabled = permission === 'granted' && subscription && !saveError
 
   return (
     <div className="pash-backdrop" onClick={(e) => e.target === e.currentTarget && onClose()}>
@@ -45,12 +40,9 @@ export default function PushAlertSetup({ user, onClose }) {
         <div className="pash-hed">PHONE ALERTS</div>
         <button className="pash-close" onClick={onClose} aria-label="Close">×</button>
 
-        {isEnabled && step !== 'done' ? (
-          <div className="pash-state pash-state--on">
-            <span className="pash-state-dot pash-state-dot--on" />
-            <span>ALERTS ACTIVE</span>
-          </div>
-        ) : step === 'done' ? (
+        {step === 'iosguide' ? (
+          <IOSGuide onDone={() => setStep('idle')} />
+        ) : step === 'done' || (isEnabled && step === 'idle') ? (
           <div className="pash-state pash-state--on">
             <span className="pash-state-dot pash-state-dot--on" />
             <span>ALERTS ACTIVE — you&apos;ll get a lock-screen ping when tagged</span>
@@ -58,15 +50,19 @@ export default function PushAlertSetup({ user, onClose }) {
         ) : step === 'denied' ? (
           <div className="pash-state pash-state--off">
             <span className="pash-state-dot pash-state-dot--off" />
-            <span>BLOCKED — open your browser settings and allow notifications for this site</span>
+            <span>BLOCKED — open your browser settings and allow notifications for this site, then try again</span>
+          </div>
+        ) : step === 'error' || saveError ? (
+          <div className="pash-state pash-state--off">
+            <span className="pash-state-dot pash-state-dot--off" />
+            <span>Couldn&apos;t save your subscription. {saveError || 'Check your connection and try again.'}</span>
+            <button className="pash-retry" onClick={() => { setStep('idle') }}>Try again</button>
           </div>
         ) : step === 'unsupported' ? (
           <div className="pash-state pash-state--off">
             <span className="pash-state-dot pash-state-dot--off" />
-            <span>Not supported in this browser. Try Chrome or Safari on iOS 16.4+.</span>
+            <span>Not supported in this browser. Try Chrome or Safari on iOS 16.4+ from the Home Screen.</span>
           </div>
-        ) : step === 'iosguide' ? (
-          <IOSGuide onDone={() => setStep('idle')} />
         ) : (
           <div className="pash-body">
             <p className="pash-desc">
@@ -81,7 +77,7 @@ export default function PushAlertSetup({ user, onClose }) {
             <button
               className="pash-btn-enable"
               onClick={handleEnable}
-              disabled={isSubscribing || !swReady}
+              disabled={isSubscribing || (!needsInstall && !swReady)}
             >
               {isSubscribing ? 'ENABLING…' : needsInstall ? 'SET UP FOR IPHONE →' : 'ENABLE ALERTS →'}
             </button>
@@ -103,7 +99,7 @@ function IOSGuide({ onDone }) {
         </li>
         <li>
           <span className="pash-step-num">2</span>
-          <span>Tap the <strong>Share</strong> button <span className="pash-share-icon">⬆</span> at the bottom of the screen</span>
+          <span>Tap the <strong>Share</strong> button <span className="pash-share-icon">⬆</span> at the bottom</span>
         </li>
         <li>
           <span className="pash-step-num">3</span>
