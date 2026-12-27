@@ -2,6 +2,40 @@ import React, { useEffect, useState, useCallback } from 'react'
 import { subscribeToUserNotifications, markNotificationRead, markAllNotificationsRead } from '../firebase'
 import './InboxDrawer.css'
 
+const getDateGroup = (ts) => {
+  if (!ts) return 'OLDER'
+  const now = new Date()
+  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
+  const yestStart = todayStart - 86400000
+  const weekStart = todayStart - 6 * 86400000
+  if (ts >= todayStart) return 'TODAY'
+  if (ts >= yestStart) return 'YESTERDAY'
+  if (ts >= weekStart) return new Date(ts).toLocaleDateString('en-US', { weekday: 'long' }).toUpperCase()
+  return 'LAST 30 DAYS'
+}
+
+const formatRowTime = (ts) => {
+  if (!ts) return ''
+  const d = new Date(ts)
+  const now = new Date()
+  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
+  if (ts >= todayStart) {
+    return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })
+  }
+  return d.toLocaleDateString('en-US', { month: 'numeric', day: 'numeric' })
+}
+
+const getSenderInitial = (email) => {
+  if (!email) return 'S'
+  return email.split('@')[0].charAt(0).toUpperCase()
+}
+
+const extractActionText = (msg) => {
+  if (!msg) return ''
+  const match = msg.match(/:\s*"(.+)"$/)
+  return match ? match[1] : msg
+}
+
 function InboxDrawer({ isOpen, onClose, user, onNavigateToTarget }) {
   const [notifications, setNotifications] = useState([])
 
@@ -34,27 +68,20 @@ function InboxDrawer({ isOpen, onClose, user, onNavigateToTarget }) {
     }
   }, [handleMarkRead, onNavigateToTarget, onClose])
 
-  const formatTime = (ts) => {
-    if (!ts) return ''
-    const d = new Date(ts)
-    const diff = Date.now() - ts
-    if (diff < 60000) return 'now'
-    if (diff < 3600000) return `${Math.floor(diff / 60000)}m ago`
-    if (diff < 86400000) return `${Math.floor(diff / 3600000)}h ago`
-    if (diff < 604800000) return d.toLocaleDateString('en-US', { weekday: 'short' })
-    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-  }
+  // Sort newest first
+  const sorted = [...notifications].sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0))
 
-  const sorted = [...unread, ...notifications.filter(n => n.read)]
-
-  // Pull just the quoted action text out of the standard message format:
-  // "X tagged you on an action item for Y: "Z""
-  // Falls back to the full message for older formats.
-  const extractActionText = (msg) => {
-    if (!msg) return ''
-    const match = msg.match(/:\s*"(.+)"$/)
-    return match ? match[1] : msg
-  }
+  // Build grouped list with date headers
+  const grouped = []
+  let currentGroup = null
+  sorted.forEach(notif => {
+    const group = getDateGroup(notif.timestamp)
+    if (group !== currentGroup) {
+      grouped.push({ type: 'header', label: group })
+      currentGroup = group
+    }
+    grouped.push({ type: 'notif', notif })
+  })
 
   return (
     <>
@@ -71,14 +98,26 @@ function InboxDrawer({ isOpen, onClose, user, onNavigateToTarget }) {
         </div>
 
         <div className="inbox-list">
-          {sorted.length === 0 ? (
+          {grouped.length === 0 ? (
             <div className="inbox-empty">
               <div className="inbox-empty-icon">✓</div>
               <p>All caught up.</p>
             </div>
           ) : (
-            sorted.map((notif) => {
+            grouped.map((item, idx) => {
+              if (item.type === 'header') {
+                return (
+                  <div key={`hdr-${item.label}-${idx}`} className="inbox-date-label">
+                    {item.label}
+                  </div>
+                )
+              }
+              const { notif } = item
               const isClickable = !!(notif.targetId && onNavigateToTarget)
+              const title = notif.targetName || 'Action Item'
+              const preview = extractActionText(notif.message)
+              const initial = getSenderInitial(notif.fromUser)
+
               return (
                 <div
                   key={notif.id}
@@ -88,21 +127,25 @@ function InboxDrawer({ isOpen, onClose, user, onNavigateToTarget }) {
                   tabIndex={isClickable ? 0 : undefined}
                   onKeyDown={isClickable ? (e) => e.key === 'Enter' && handleClickRow(notif) : undefined}
                 >
-                  <div className="inbox-row-bar" />
+                  {/* Unread dot column */}
+                  <div className="inbox-dot-col">
+                    {!notif.read && <span className="inbox-unread-dot" />}
+                  </div>
+
+                  {/* Square thumbnail */}
+                  <div className={`inbox-thumb${notif.read ? '' : ' unread'}`}>
+                    <span className="inbox-thumb-initial">{initial}</span>
+                  </div>
+
+                  {/* Content */}
                   <div className="inbox-row-content">
-                    <div className="inbox-row-meta">
-                      <span className="inbox-row-sender">
-                        {notif.fromUser?.split('@')[0] || 'Team'}
-                      </span>
-                      {notif.targetName && (
-                        <span className="inbox-row-school">{notif.targetName}</span>
-                      )}
-                      <span className="inbox-row-time">{formatTime(notif.timestamp)}</span>
-                      {!notif.read && <span className="inbox-row-dot" />}
+                    <div className="inbox-row-title-row">
+                      <span className="inbox-row-title">{title}</span>
+                      <span className="inbox-row-time">{formatRowTime(notif.timestamp)}</span>
                     </div>
-                    <div className="inbox-row-msg">
-                      {extractActionText(notif.message)}
-                    </div>
+                    {preview && (
+                      <div className="inbox-row-preview">{preview}</div>
+                    )}
                     {isClickable && (
                       <div className="inbox-row-cta">View action item →</div>
                     )}

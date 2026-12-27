@@ -1,4 +1,4 @@
-/* ── InboxDrawer: sleek scrollable list ── */
+/* ── InboxDrawer: adidas-layout, adi Sel3ct dark ── */
 
 .inbox-scrim {
   position: fixed;
@@ -140,6 +140,21 @@
   background: #E500A4;
 }
 
+/* ── Date group header ── */
+.inbox-date-label {
+  font-family: 'adidas FG Compressed', 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #555555;
+  padding: 18px 16px 8px 20px;
+}
+
+.inbox-date-label:first-child {
+  padding-top: 14px;
+}
+
 /* ── Empty state ── */
 .inbox-empty {
   display: flex;
@@ -174,10 +189,12 @@
 /* ── Notification row ── */
 .inbox-row {
   display: flex;
-  align-items: stretch;
+  align-items: center;
+  gap: 0;
+  padding: 14px 16px 14px 0;
   border-bottom: 1px solid #111111;
   transition: background 160ms ease-out;
-  min-height: 72px;
+  min-height: 76px;
   position: relative;
 }
 
@@ -197,106 +214,129 @@
   background: #0d0d0d;
 }
 
-/* Left accent bar */
-.inbox-row-bar {
+/* ── Unread dot column (left of thumbnail) ── */
+.inbox-dot-col {
   flex-shrink: 0;
-  width: 3px;
-  background: #1a1a1a;
-  transition: background 160ms;
-}
-
-.inbox-row.unread .inbox-row-bar {
-  background: #E500A4;
-}
-
-.inbox-row-content {
-  flex: 1;
-  padding: 14px 16px 14px 14px;
-  min-width: 0;
-}
-
-.inbox-row-meta {
+  width: 20px;
   display: flex;
   align-items: center;
-  gap: 7px;
-  margin-bottom: 6px;
-  flex-wrap: nowrap;
-  overflow: hidden;
+  justify-content: center;
+  align-self: stretch;
 }
 
-.inbox-row-sender {
-  font-family: 'adidas FG Compressed', 'Barlow Condensed', 'Arial Narrow', sans-serif;
-  font-size: 0.65rem;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: #ffffff;
-  background: #1a1a1a;
-  padding: 2px 7px;
-  flex-shrink: 0;
-  white-space: nowrap;
-}
-
-.inbox-row.unread .inbox-row-sender {
+.inbox-unread-dot {
+  display: block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
   background: #E500A4;
-  color: #ffffff;
+  flex-shrink: 0;
 }
 
-.inbox-row-school {
+/* ── Square thumbnail ── */
+.inbox-thumb {
+  flex-shrink: 0;
+  width: 48px;
+  height: 48px;
+  background: #1a1a1a;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-right: 14px;
+  border: 1px solid #242424;
+  transition: background 160ms, border-color 160ms;
+}
+
+.inbox-thumb.unread {
+  background: #E500A4;
+  border-color: #E500A4;
+}
+
+.inbox-thumb-initial {
   font-family: 'adidas FG Compressed', 'Barlow Condensed', 'Arial Narrow', sans-serif;
-  font-size: 0.6rem;
+  font-size: 1.3rem;
   font-weight: 700;
-  letter-spacing: 0.08em;
+  font-style: italic;
   text-transform: uppercase;
-  color: #888888;
-  border: 1px solid #2e2e2e;
-  padding: 1px 6px;
-  white-space: nowrap;
+  letter-spacing: 0.05em;
+  color: #ffffff;
+  line-height: 1;
+}
+
+.inbox-thumb:not(.unread) .inbox-thumb-initial {
+  color: #444444;
+}
+
+/* ── Row content ── */
+.inbox-row-content {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* Title row: bold name on left, time on right */
+.inbox-row-title-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.inbox-row-title {
+  font-family: 'adidas FG Compressed', 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #cccccc;
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  flex-shrink: 1;
-  min-width: 0;
+  white-space: nowrap;
+  transition: color 160ms;
+}
+
+.inbox-row.unread .inbox-row-title {
+  color: #ffffff;
 }
 
 .inbox-row-time {
   font-family: 'adidas FG Compressed', 'Barlow Condensed', 'Arial Narrow', sans-serif;
-  font-size: 0.58rem;
+  font-size: 0.6rem;
   letter-spacing: 0.05em;
-  text-transform: uppercase;
+  color: #555555;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.inbox-row.unread .inbox-row-time {
   color: #777777;
-  margin-left: auto;
-  flex-shrink: 0;
-  padding-left: 4px;
 }
 
-.inbox-row-dot {
-  flex-shrink: 0;
-  width: 6px;
-  height: 6px;
-  background: #E500A4;
-  border-radius: 50%;
-}
-
-.inbox-row-msg {
+/* Preview text */
+.inbox-row-preview {
   font-family: 'adidas FG Compressed', 'Barlow Condensed', 'Arial Narrow', sans-serif;
   font-size: 0.8rem;
-  color: #aaaaaa;
-  line-height: 1.45;
+  color: #555555;
+  line-height: 1.4;
   letter-spacing: 0.02em;
-  margin-bottom: 8px;
 }
 
-.inbox-row.unread .inbox-row-msg {
-  color: #dddddd;
+.inbox-row.unread .inbox-row-preview {
+  color: #aaaaaa;
 }
 
+/* CTA */
 .inbox-row-cta {
   font-family: 'adidas FG Compressed', 'Barlow Condensed', 'Arial Narrow', sans-serif;
   font-size: 0.58rem;
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: #555555;
+  color: #333333;
+  margin-top: 2px;
   transition: color 160ms;
 }
 
@@ -445,7 +485,13 @@
     font-size: 2rem;
   }
 
-  .inbox-row-content {
-    padding: 12px 14px 12px 12px;
+  .inbox-row {
+    padding: 12px 14px 12px 0;
+  }
+
+  .inbox-thumb {
+    width: 44px;
+    height: 44px;
+    margin-right: 12px;
   }
 }
