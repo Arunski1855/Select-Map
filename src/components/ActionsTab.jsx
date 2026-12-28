@@ -160,7 +160,8 @@ function ActionsTab({ targetId, programId, sport, targetName, user, allowedUsers
             targetName: savedTargetName,
             sport
           })
-        }).catch(() => {})
+        }).then(r => { if (!r.ok) console.warn('[push]', r.status, r.statusText) })
+          .catch(err => console.warn('[push] fetch error', err))
       } else {
         failed++
       }
