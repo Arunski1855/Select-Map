@@ -1047,4 +1047,79 @@ export const execute3SSBImport = async (teams) => {
   return Object.keys(updates).length
 }
 
+// ── Program Assets (lazy-loaded heavy fields) ─────────────────────────────────
+// Stores gallery, brandGuide, brandGuideName separately from the main programs/
+// record so the initial map load only downloads lightweight listing data.
+
+// Read the asset record for one program (called on DetailPanel open).
+export const getProgramAssets = async (sport, programId) => {
+  const snap = await get(ref(database, `programAssets/${sport}/${programId}`))
+  return snap.exists() ? snap.val() : {}
+}
+
+// Write asset fields for one program (called by AddProgramForm on save/edit).
+export const setProgramAssets = async (sport, programId, assets) => {
+  const assetsRef = ref(database, `programAssets/${sport}/${programId}`)
+  await set(assetsRef, assets)
+}
+
+// ── Asset Migration ───────────────────────────────────────────────────────────
+// Moves gallery/brandGuide/brandGuideName out of programs/ into programAssets/
+// in a single atomic Firebase update so there is no inconsistent intermediate state.
+export const previewAssetMigration = async () => {
+  const sports = ['basketball', 'football', '3ssb']
+  const results = {}
+  for (const sport of sports) {
+    const snap = await get(ref(database, `programs/${sport}`))
+    if (!snap.exists()) { results[sport] = 0; continue }
+    const programs = Object.values(snap.val())
+    const needsMigration = programs.filter(p =>
+      (p.gallery && (Array.isArray(p.gallery) ? p.gallery.length > 0 : Object.keys(p.gallery).length > 0)) ||
+      (p.brandGuide && p.brandGuide.length > 0)
+    )
+    results[sport] = needsMigration.length
+  }
+  return results
+}
+
+export const executeAssetMigration = async (progressCallback) => {
+  const sports = ['basketball', 'football', '3ssb']
+  let totalMigrated = 0
+  const errors = []
+
+  for (const sport of sports) {
+    const snap = await get(ref(database, `programs/${sport}`))
+    if (!snap.exists()) continue
+
+    const toMigrate = Object.entries(snap.val()).filter(([, p]) =>
+      (p.gallery && (Array.isArray(p.gallery) ? p.gallery.length > 0 : Object.keys(p.gallery).length > 0)) ||
+      (p.brandGuide && p.brandGuide.length > 0)
+    )
+
+    if (toMigrate.length === 0) continue
+
+    const updates = {}
+    for (const [id, p] of toMigrate) {
+      // Copy assets to new path; null them out in programs/ (single atomic update)
+      if (p.gallery !== undefined) updates[`programAssets/${sport}/${id}/gallery`] = p.gallery
+      if (p.brandGuide !== undefined) updates[`programAssets/${sport}/${id}/brandGuide`] = p.brandGuide
+      if (p.brandGuideName !== undefined) updates[`programAssets/${sport}/${id}/brandGuideName`] = p.brandGuideName
+      updates[`programs/${sport}/${id}/gallery`] = null
+      updates[`programs/${sport}/${id}/brandGuide`] = null
+      updates[`programs/${sport}/${id}/brandGuideName`] = null
+    }
+
+    try {
+      await update(ref(database), updates)
+      totalMigrated += toMigrate.length
+      progressCallback && progressCallback(sport, toMigrate.length)
+    } catch (err) {
+      errors.push(`${sport}: ${err.message}`)
+    }
+  }
+
+  if (errors.length > 0) throw new Error(errors.join('; '))
+  return totalMigrated
+}
+
 export { database, auth, sanitizeEmailForKey }

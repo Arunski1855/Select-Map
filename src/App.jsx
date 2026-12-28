@@ -481,6 +481,51 @@ function AdminPanel({ isOpen, onClose, allowedUsers }) {
   const [error, setError] = useState('')
   const { toast } = useToast()
 
+  // Asset migration state (gallery/brandGuide → programAssets/)
+  const [assetMigState, setAssetMigState] = useState('idle') // idle | previewing | preview | running | done | error
+  const [assetMigPreview, setAssetMigPreview] = useState(null) // { basketball: N, football: N, '3ssb': N }
+  const [assetMigProgress, setAssetMigProgress] = useState('')
+  const [assetMigError, setAssetMigError] = useState('')
+  const [assetMigCount, setAssetMigCount] = useState(0)
+
+  const handleAssetMigPreview = async () => {
+    setAssetMigState('previewing')
+    setAssetMigError('')
+    try {
+      const { previewAssetMigration } = await import('./firebase')
+      const result = await previewAssetMigration()
+      setAssetMigPreview(result)
+      setAssetMigState('preview')
+    } catch (err) {
+      setAssetMigError('Preview failed: ' + err.message)
+      setAssetMigState('error')
+    }
+  }
+
+  const handleAssetMigRun = async () => {
+    setAssetMigState('running')
+    setAssetMigProgress('Starting…')
+    try {
+      const { executeAssetMigration } = await import('./firebase')
+      const count = await executeAssetMigration((sport, n) => {
+        setAssetMigProgress(`Migrated ${n} ${sport} programs…`)
+      })
+      setAssetMigCount(count)
+      setAssetMigState('done')
+      toast.success(`Migrated assets for ${count} program${count !== 1 ? 's' : ''}.`)
+    } catch (err) {
+      setAssetMigError('Migration failed: ' + err.message)
+      setAssetMigState('error')
+    }
+  }
+
+  const handleAssetMigReset = () => {
+    setAssetMigState('idle')
+    setAssetMigPreview(null)
+    setAssetMigProgress('')
+    setAssetMigError('')
+  }
+
   // Basketball tier migration state
   const [migrationState, setMigrationState] = useState('idle') // idle | loading | preview | confirming | done | error
   const [migrationRecords, setMigrationRecords] = useState([])
@@ -844,6 +889,68 @@ function AdminPanel({ isOpen, onClose, allowedUsers }) {
             </div>
           )}
         </div>
+      </div>
+
+      {/* Asset Migration */}
+      <div className="admin-migration-section">
+        <h3>Speed Up Map Load</h3>
+        <p className="admin-description">
+          Moves gallery images and brand guide PDFs out of the main program records into a separate path so the map loads only the data it needs on login. <strong>⚠ Irreversible without a backup.</strong> Export a backup from the Data menu first.
+        </p>
+
+        {assetMigState === 'idle' && (
+          <button className="migration-preview-btn" onClick={handleAssetMigPreview}>
+            Preview Migration
+          </button>
+        )}
+
+        {assetMigState === 'previewing' && (
+          <p className="migration-loading">Scanning programs…</p>
+        )}
+
+        {assetMigState === 'preview' && assetMigPreview && (
+          <div className="migration-preview">
+            <p>Programs with assets to migrate:</p>
+            <ul className="asset-mig-list">
+              {Object.entries(assetMigPreview).map(([sport, n]) => (
+                <li key={sport}>{sport}: <strong>{n}</strong> program{n !== 1 ? 's' : ''}</li>
+              ))}
+            </ul>
+            {Object.values(assetMigPreview).every(n => n === 0) ? (
+              <p className="migration-done-note">✓ All assets already migrated.</p>
+            ) : (
+              <>
+                <p className="asset-mig-warning">
+                  This permanently removes gallery and brand guide data from <code>programs/</code> in Firebase. Make sure you have exported a backup first.
+                </p>
+                <div className="migration-actions">
+                  <button className="migration-confirm-btn" onClick={handleAssetMigRun}>
+                    Run Migration
+                  </button>
+                  <button className="migration-cancel-btn" onClick={handleAssetMigReset}>Cancel</button>
+                </div>
+              </>
+            )}
+          </div>
+        )}
+
+        {assetMigState === 'running' && (
+          <p className="migration-loading">{assetMigProgress || 'Running…'}</p>
+        )}
+
+        {assetMigState === 'done' && (
+          <div className="migration-done">
+            <p>✓ Migrated assets for {assetMigCount} program{assetMigCount !== 1 ? 's' : ''}. The map will load significantly faster on next login.</p>
+            <button className="migration-cancel-btn" onClick={handleAssetMigReset}>Dismiss</button>
+          </div>
+        )}
+
+        {assetMigState === 'error' && (
+          <div className="migration-error">
+            <p>{assetMigError}</p>
+            <button className="migration-cancel-btn" onClick={handleAssetMigReset}>Retry</button>
+          </div>
+        )}
       </div>
     </div>
   )
@@ -5981,10 +6088,6 @@ function App() {
                 title="Program Access Restricted"
                 message="Sign in to view program information and details."
               />
-            ) : isLoading ? (
-              <div className="skeleton-map">
-                  <span className="skeleton-map-label">Loading map...</span>
-                </div>
             ) : (
               <MapContainer
                 key={activeTab}
@@ -5997,11 +6100,16 @@ function App() {
                 <DynamicTileLayer darkMode={darkMode} />
                 <MapViewPreserver />
                 <StateLabels />
+                {isLoading && (
+                  <div className="map-loading-overlay">
+                    <span className="map-loading-label">Loading programs…</span>
+                  </div>
+                )}
                 {selectedProgram && (
                   <FlyToMarker position={adjustedPositions[selectedProgram.id] || selectedProgram.coordinates} />
                 )}
 
-                {displayPrograms.map(program => {
+                {!isLoading && displayPrograms.map(program => {
                   if (!program || !program.coordinates) return null
                   const [lat, lon] = program.coordinates
                   const isNortheast = lat > 39.5 && lon > -80
@@ -6031,7 +6139,7 @@ function App() {
                     </Marker>
                   )
                 })}
-                {(showMapLabels || showNames) && (
+                {!isLoading && (showMapLabels || showNames) && (
                   <SchoolLabelLayer programs={displayPrograms} />
                 )}
               </MapContainer>

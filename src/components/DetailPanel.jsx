@@ -18,7 +18,8 @@ import {
   updateContractDetails,
   addContractHistory,
   subscribeToContractHistory,
-  updateProgramHistoricals
+  updateProgramHistoricals,
+  getProgramAssets
 } from '../firebase'
 import ProgramCard from './ProgramCard'
 import ActionsTab from './ActionsTab'
@@ -170,6 +171,29 @@ function DetailPanel({ program: initialProgram, mtZionPrograms, sport, isOpen, o
 
   // Program Card state
   const [showProgramCard, setShowProgramCard] = useState(false)
+
+  // Lazy-loaded assets (gallery, brandGuide) — not in the main programs/ record after migration
+  const [programAssets, setProgramAssets] = useState({})
+  useEffect(() => {
+    if (!program?.id || !sport || sport === 'events') { setProgramAssets({}); return }
+    // If the program already has these fields (pre-migration data), use them directly
+    const hasInline = (program.gallery && (Array.isArray(program.gallery) ? program.gallery.length > 0 : Object.keys(program.gallery).length > 0)) || program.brandGuide
+    if (hasInline) {
+      setProgramAssets({ gallery: program.gallery, brandGuide: program.brandGuide, brandGuideName: program.brandGuideName })
+      return
+    }
+    // Otherwise fetch from programAssets/
+    let cancelled = false
+    getProgramAssets(sport, program.id).then(assets => {
+      if (!cancelled) setProgramAssets(assets)
+    }).catch(() => { if (!cancelled) setProgramAssets({}) })
+    return () => { cancelled = true }
+  }, [program?.id, sport]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Merge lazy-loaded assets with the program object for rendering
+  const gallery = programAssets.gallery || program?.gallery
+  const brandGuide = programAssets.brandGuide || program?.brandGuide
+  const brandGuideName = programAssets.brandGuideName || program?.brandGuideName
 
   useEffect(() => {
     if (!program?.id || !sport || sport === 'events') return
@@ -860,8 +884,8 @@ function DetailPanel({ program: initialProgram, mtZionPrograms, sport, isOpen, o
                   Brand Guidelines
                 </a>
               )}
-              {!program.brandGuideUrl && program.brandGuide && (
-                <a href={program.brandGuide} download={program.brandGuideName || 'brand-guidelines.pdf'} className="detail-link-btn detail-link-brand">
+              {!program.brandGuideUrl && brandGuide && (
+                <a href={brandGuide} download={brandGuideName || 'brand-guidelines.pdf'} className="detail-link-btn detail-link-brand">
                   Brand Guidelines
                 </a>
               )}
@@ -884,11 +908,11 @@ function DetailPanel({ program: initialProgram, mtZionPrograms, sport, isOpen, o
               </div>
             )}
 
-            {program.gallery && (Array.isArray(program.gallery) ? program.gallery : Object.values(program.gallery)).length > 0 && (
+            {gallery && (Array.isArray(gallery) ? gallery : Object.values(gallery)).length > 0 && (
               <div className="detail-gallery">
                 <h4>Gallery</h4>
                 <div className="detail-gallery-grid">
-                  {(Array.isArray(program.gallery) ? program.gallery : Object.values(program.gallery)).map((img, idx) => (
+                  {(Array.isArray(gallery) ? gallery : Object.values(gallery)).map((img, idx) => (
                     <img key={idx} src={img} alt={`Gallery ${idx + 1}`} className="detail-gallery-img" />
                   ))}
                 </div>

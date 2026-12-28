@@ -317,3 +317,13 @@ export const updateTargetActionItem = async (sport, targetId, itemId, updates) =
   const items = _actionItems[sport]?.[targetId] || {}
   if (items[itemId]) Object.assign(items[itemId], updates)
 }
+
+// Program assets stubs (lazy-loaded heavy fields)
+export const getProgramAssets = async () => ({})
+export const setProgramAssets = async () => {}
+export const previewAssetMigration = async () => ({ basketball: 3, football: 1, '3ssb': 0 })
+export const executeAssetMigration = async (progressCallback) => {
+  progressCallback && progressCallback('basketball', 3)
+  progressCallback && progressCallback('football', 1)
+  return 4
+}

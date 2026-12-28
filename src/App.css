@@ -1239,6 +1239,29 @@ textarea {
   z-index: 1;
 }
 
+/* Overlay shown above the map tile layer while program data is loading */
+.map-loading-overlay {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 800;
+  pointer-events: none;
+}
+
+.map-loading-label {
+  display: inline-block;
+  padding: 6px 14px;
+  background: var(--bg-primary);
+  color: var(--text-muted);
+  font-family: var(--font-heading);
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  border: 1px solid var(--border-color);
+}
+
 .skeleton-sidebar {
   display: flex;
   flex-direction: column;
@@ -2614,6 +2637,34 @@ textarea {
 .migration-status { font-size: 0.85rem; color: var(--text-muted); font-style: italic; }
 .migration-done p { font-size: 0.9rem; color: #4caf50; margin: 0 0 0.6rem; }
 .migration-error p { font-size: 0.85rem; color: var(--danger-color); margin: 0 0 0.6rem; }
+.migration-loading { font-size: 0.82rem; color: var(--text-muted); font-style: italic; margin: 0.5rem 0; }
+.migration-done-note { font-size: 0.85rem; color: #4caf50; margin: 0.5rem 0 0; }
+
+.admin-section-desc {
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+  margin: 0 0 0.75rem;
+  line-height: 1.5;
+}
+
+.asset-mig-list {
+  list-style: none;
+  margin: 0.4rem 0 0.75rem;
+  padding: 0;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+}
+.asset-mig-list li { padding: 0.15rem 0; }
+.asset-mig-list strong { color: var(--text-primary); }
+
+.asset-mig-warning {
+  font-size: 0.8rem;
+  color: #e88;
+  border-left: 2px solid #c44;
+  padding-left: 0.6rem;
+  margin: 0.5rem 0 0.75rem;
+  line-height: 1.45;
+}
 
 /* Backup PIN Modal */
 .pin-modal {
