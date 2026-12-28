@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
-import { addRankingMetric } from '../firebase'
+import { addRankingMetric, setProgramAssets } from '../firebase'
 import './AddProgramForm.css'
 import {
   US_STATES, CA_PROVINCES, BS_ISLANDS,
@@ -407,9 +407,7 @@ function AddProgramForm({ isOpen, onClose, onAdd, onEdit, sport, editProgram, us
         onboarding2027: formData.onboarding2027 || false,
         isSelect: formData.isSelect !== false,
         logo: logoData,
-        gallery: gallery,
-        brandGuide: brandGuide || '',
-        brandGuideName: brandGuideName || '',
+        // gallery/brandGuide are written to programAssets/ below (not stored inline here)
         coordinates: coordinates,
         // 3SSB fields
         ...(sport === '3ssb' && {
@@ -429,6 +427,18 @@ function AddProgramForm({ isOpen, onClose, onAdd, onEdit, sport, editProgram, us
         await onEdit(programData)
       } else {
         await onAdd(programData)
+      }
+
+      // Write heavy assets to separate path so programs/ stays lightweight
+      try {
+        await setProgramAssets(sport, programData.id, {
+          gallery: gallery || null,
+          brandGuide: brandGuide || null,
+          brandGuideName: brandGuideName || null,
+        })
+      } catch (assetErr) {
+        console.error('Error saving program assets:', assetErr)
+        // Non-fatal: program was saved; assets just won't be in the separate path
       }
 
       // Sync ranking to ranking history if set/changed
