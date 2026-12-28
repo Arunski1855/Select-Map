@@ -236,6 +236,11 @@
   border-radius: 0;
 }
 
+.tdp-badge-allschool {
+  background: #E500A4;
+  letter-spacing: 0.12em;
+}
+
 /* Status quick-change dropdown */
 .tdp-status-row {
   padding: 0 12px 10px;
@@ -461,6 +466,50 @@
 
 .tdp-delete-btn:hover {
   background: #E500A4;
+  color: #ffffff;
+}
+
+.tdp-convert-btn {
+  padding: 10px 16px;
+  background: #10b981;
+  color: #ffffff;
+  border: 2px solid #10b981;
+  font-family: 'adidas FG Compressed', 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  font-size: 0.8rem;
+  font-weight: 700;
+  font-style: italic;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  cursor: pointer;
+  transition: all 150ms ease-out;
+  white-space: nowrap;
+}
+
+.tdp-convert-btn:hover {
+  background: #059669;
+  border-color: #059669;
+}
+
+[data-theme="dark"] .tdp-convert-btn {
+  background: #10b981;
+  border-color: #10b981;
+  color: #000000;
+}
+
+.tdp-convert-btn--noselect {
+  background: #6b7280;
+  border-color: #6b7280;
+  color: #ffffff;
+}
+
+.tdp-convert-btn--noselect:hover {
+  background: #4b5563;
+  border-color: #4b5563;
+}
+
+[data-theme="dark"] .tdp-convert-btn--noselect {
+  background: #6b7280;
+  border-color: #6b7280;
   color: #ffffff;
 }
 
@@ -1027,6 +1076,25 @@
   color: #e0e0e0;
 }
 
+.tdp-tag-me-btn {
+  background: none;
+  border: none;
+  color: #E500A4;
+  font-family: 'adidas FG Compressed', 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+  padding: 0;
+  opacity: 0.75;
+  transition: opacity 150ms;
+}
+
+.tdp-tag-me-btn:hover {
+  opacity: 1;
+}
+
 .tdp-tag-dropdown {
   position: absolute;
   top: 100%;
@@ -1361,4 +1429,126 @@
   .tdp-drag-handle {
     display: flex;
   }
+}
+
+/* ─── Attachment UI ───────────────────── */
+.tdp-attach-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.tdp-attach-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: transparent;
+  border: 1px solid #333;
+  color: #ccc;
+  font-family: 'adidas FG Compressed', 'Barlow Condensed', Arial, sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 6px 12px;
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s;
+}
+
+.tdp-attach-btn:hover {
+  border-color: #E500A4;
+  color: #fff;
+}
+
+.tdp-attach-icon {
+  font-size: 13px;
+}
+
+.tdp-attach-hint {
+  font-family: 'adidas FG Compressed', 'Barlow Condensed', Arial, sans-serif;
+  font-size: 10px;
+  color: #555;
+  letter-spacing: 0.04em;
+}
+
+.tdp-attach-error {
+  margin-top: 4px;
+  font-family: 'adidas FG Compressed', 'Barlow Condensed', Arial, sans-serif;
+  font-size: 11px;
+  color: #E500A4;
+  letter-spacing: 0.04em;
+}
+
+.tdp-attach-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.tdp-attach-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: #111;
+  border: 1px solid #2a2a2a;
+  padding: 4px 8px;
+  font-family: 'adidas FG Compressed', 'Barlow Condensed', Arial, sans-serif;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: #ccc;
+  max-width: 200px;
+}
+
+.tdp-attach-chip--saved {
+  border-color: #1a1a1a;
+  background: #0d0d0d;
+}
+
+.tdp-attach-chip--pending {
+  border-color: #2a2a0a;
+  background: #111100;
+  color: #888;
+}
+
+.tdp-attach-chip-icon {
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+.tdp-attach-chip-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 120px;
+}
+
+.tdp-attach-chip-link {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 120px;
+  color: #ccc;
+  text-decoration: none;
+  transition: color 0.15s;
+}
+
+.tdp-attach-chip-link:hover {
+  color: #E500A4;
+  text-decoration: underline;
+}
+
+.tdp-attach-chip-size {
+  color: #555;
+  font-size: 10px;
+  flex-shrink: 0;
+}
+
+.tdp-attach-chips--saved {
+  margin-top: 8px;
+}
+
+.tdp-attach-chips--pending {
+  margin-top: 4px;
 }

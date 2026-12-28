@@ -1,0 +1,214 @@
+/* PushAlertSetup – ADI SEL3CT dark sheet aesthetic */
+
+.pash-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.72);
+  z-index: 3100;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.pash-panel {
+  position: relative;
+  width: 100%;
+  max-width: 480px;
+  background: #0a0a0a;
+  border-top: 1px solid #1e1e1e;
+  border-left: 1px solid #1e1e1e;
+  border-right: 1px solid #1e1e1e;
+  padding: 0 0 40px 0;
+  font-family: 'adidasFG', 'Arial Narrow', Arial, sans-serif;
+}
+
+.pash-bar {
+  height: 3px;
+  background: #E500A4;
+  margin-bottom: 28px;
+}
+
+.pash-eyebrow {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #444;
+  padding: 0 24px;
+  margin-bottom: 4px;
+}
+
+.pash-hed {
+  font-size: 26px;
+  font-weight: 700;
+  font-style: italic;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #fff;
+  padding: 0 24px;
+  margin-bottom: 24px;
+  line-height: 1;
+}
+
+.pash-close {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  background: none;
+  border: none;
+  color: #555;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 4px;
+  transition: color 150ms;
+}
+.pash-close:hover { color: #fff; }
+
+/* Body */
+.pash-body {
+  padding: 0 24px;
+}
+
+.pash-desc {
+  font-size: 13px;
+  color: #888;
+  letter-spacing: 0.04em;
+  line-height: 1.5;
+  margin: 0 0 20px 0;
+}
+
+.pash-ios-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  background: #111;
+  border-left: 2px solid #E500A4;
+  padding: 10px 12px;
+  margin-bottom: 20px;
+  font-size: 11px;
+  color: #aaa;
+  letter-spacing: 0.06em;
+}
+.pash-ios-icon { color: #E500A4; font-size: 13px; }
+
+.pash-btn-enable {
+  width: 100%;
+  background: #E500A4;
+  color: #fff;
+  border: none;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  font-style: italic;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  padding: 14px 20px;
+  cursor: pointer;
+  transition: background 200ms, opacity 200ms;
+}
+.pash-btn-enable:hover:not(:disabled) { background: #c40091; }
+.pash-btn-enable:disabled { opacity: 0.45; cursor: not-allowed; }
+
+/* State badges */
+.pash-state {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 0 24px 24px;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  line-height: 1.4;
+}
+.pash-state--on { color: #3ddc84; }
+.pash-state--off { color: #ff4040; }
+
+.pash-state-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  margin-top: 3px;
+}
+.pash-state-dot--on { background: #3ddc84; box-shadow: 0 0 6px #3ddc84; }
+.pash-state-dot--off { background: #ff4040; }
+
+/* Retry link inside error state */
+.pash-retry {
+  background: none;
+  border: none;
+  color: #E500A4;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+  padding: 0;
+  margin-top: 6px;
+  text-decoration: underline;
+}
+
+/* iOS Guide */
+.pash-ios-guide {
+  padding: 0 24px;
+}
+
+.pash-ios-title {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: #E500A4;
+  margin: 0 0 16px 0;
+}
+
+.pash-ios-steps {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 24px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.pash-ios-steps li {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  font-size: 12px;
+  color: #aaa;
+  letter-spacing: 0.04em;
+  line-height: 1.4;
+}
+.pash-ios-steps li strong { color: #fff; }
+
+.pash-step-num {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  background: #1a1a1a;
+  border: 1px solid #333;
+  color: #E500A4;
+  font-size: 10px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pash-share-icon {
+  display: inline-block;
+  font-size: 14px;
+  color: #fff;
+}
+
+.pash-ios-fallback {
+  font-size: 11px;
+  color: #666;
+  letter-spacing: 0.04em;
+  line-height: 1.4;
+  border-top: 1px solid #222;
+  padding-top: 12px;
+  margin-top: 4px;
+}
+.pash-ios-fallback strong { color: #999; }

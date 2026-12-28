@@ -1,5 +1,5 @@
 import { initializeApp } from 'firebase/app'
-import { getDatabase, ref, push, onValue, remove, set, update } from 'firebase/database'
+import { getDatabase, ref, push, onValue, remove, set, update, get } from 'firebase/database'
 import {
   getAuth,
   signInWithEmailAndPassword,
@@ -61,11 +61,11 @@ const sanitizeEmailForKey = (email) => {
   return email.toLowerCase().replace(/\./g, ',')
 }
 
-// Sync allowedEmailLookup table for security rules validation
+// Sync allowedEmailLookup table for security rules validation.
+// Uses update() so concurrent sign-ins never briefly empty the table.
 const syncAllowedEmailLookup = async (emails) => {
   const lookupRef = ref(database, 'allowedEmailLookup')
 
-  // Build lookup object with sanitized email keys
   const lookupData = {}
   emails.forEach(email => {
     const key = sanitizeEmailForKey(email)
@@ -76,9 +76,8 @@ const syncAllowedEmailLookup = async (emails) => {
   })
 
   try {
-    await set(lookupRef, lookupData)
+    await update(lookupRef, lookupData)
   } catch (error) {
-    // Silently fail if user doesn't have permission yet
     logger.log('Email lookup sync pending authentication')
   }
 }
@@ -191,12 +190,19 @@ export const onAuthChange = (callback) => {
 }
 
 // Allowed users functions
+// Returns array of { email, tabs?, key } objects; tabs absent = access to all tabs
 export const subscribeToAllowedUsers = (callback) => {
   const allowedRef = ref(database, 'allowedUsers')
   return onValue(allowedRef, (snapshot) => {
     const data = snapshot.val()
-    const emails = data ? Object.values(data).map(u => u.email.toLowerCase()) : []
-    callback(emails)
+    const users = data
+      ? Object.entries(data).map(([key, u]) => ({
+          key,
+          email: u.email.toLowerCase(),
+          tabs: u.tabs || null,
+        }))
+      : []
+    callback(users)
   }, (error) => {
     logger.error('Firebase allowedUsers error:', error)
     callback([])
@@ -214,27 +220,41 @@ export const addAllowedUser = async (email) => {
   await set(lookupRef, { email: normalizedEmail, addedAt: Date.now() })
 }
 
+// Grant or revoke access to a restricted tab for a user
+// tabs: array of tab ids the user may access (null = unrestricted = remove the field)
+export const updateUserTabAccess = async (userKey, tabs) => {
+  const tabsRef = ref(database, `allowedUsers/${userKey}/tabs`)
+  if (!tabs || tabs.length === 0) {
+    await remove(tabsRef)
+  } else {
+    await set(tabsRef, tabs)
+  }
+}
+
 export const removeAllowedUser = async (email) => {
   const normalizedEmail = email.toLowerCase()
   const allowedRef = ref(database, 'allowedUsers')
 
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     onValue(allowedRef, async (snapshot) => {
-      const data = snapshot.val()
-      if (data) {
-        Object.entries(data).forEach(([key, value]) => {
-          if (value.email.toLowerCase() === normalizedEmail) {
-            remove(ref(database, `allowedUsers/${key}`))
-          }
-        })
+      try {
+        const data = snapshot.val()
+        if (data) {
+          const removes = Object.entries(data)
+            .filter(([, value]) => value.email.toLowerCase() === normalizedEmail)
+            .map(([key]) => remove(ref(database, `allowedUsers/${key}`)))
+          await Promise.all(removes)
+        }
+
+        const lookupRef = ref(database, `allowedEmailLookup/${sanitizeEmailForKey(normalizedEmail)}`)
+        await remove(lookupRef)
+
+        resolve()
+      } catch (err) {
+        logger.error('removeAllowedUser error:', err)
+        reject(err)
       }
-
-      // Also remove from lookup table
-      const lookupRef = ref(database, `allowedEmailLookup/${sanitizeEmailForKey(normalizedEmail)}`)
-      await remove(lookupRef)
-
-      resolve()
-    }, { onlyOnce: true })
+    }, { onlyOnce: true }, reject)
   })
 }
 
@@ -811,6 +831,42 @@ export const updateTargetActionItemStatus = async (sport, targetId, itemId, done
   await update(itemRef, { done, completedAt: done ? Date.now() : null })
 }
 
+// Program Action Items — stored under targetActionItems/program-{sport}/ to reuse existing rules
+export const addProgramActionItem = async (sport, programId, itemData) => {
+  const itemsRef = ref(database, `targetActionItems/program-${sport}/${programId}`)
+  const newRef = push(itemsRef)
+  await set(newRef, { ...itemData, id: newRef.key })
+  return newRef.key
+}
+
+export const subscribeToProgramActionItems = (sport, programId, callback, onError) => {
+  const itemsRef = ref(database, `targetActionItems/program-${sport}/${programId}`)
+  return onValue(itemsRef, (snapshot) => {
+    const data = snapshot.val()
+    const items = data ? Object.values(data).sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0)) : []
+    callback(items)
+  }, (error) => {
+    logger.error('Firebase program action items error:', error)
+    callback([])
+    if (onError) onError(error)
+  })
+}
+
+export const deleteProgramActionItem = async (sport, programId, itemId) => {
+  const itemRef = ref(database, `targetActionItems/program-${sport}/${programId}/${itemId}`)
+  await remove(itemRef)
+}
+
+export const updateProgramActionItemStatus = async (sport, programId, itemId, done) => {
+  const itemRef = ref(database, `targetActionItems/program-${sport}/${programId}/${itemId}`)
+  await update(itemRef, { done, completedAt: done ? Date.now() : null })
+}
+
+export const updateTargetActionItem = async (sport, targetId, itemId, updates) => {
+  const itemRef = ref(database, `targetActionItems/${sport}/${targetId}/${itemId}`)
+  await update(itemRef, updates)
+}
+
 // User Notifications (in-app inbox)
 export const addUserNotification = async (email, notifData) => {
   const key = sanitizeEmailForKey(email)
@@ -845,6 +901,150 @@ export const markAllNotificationsRead = async (email, notifIds) => {
   notifIds.forEach(id => { updates[`userNotifications/${key}/${id}/read`] = true })
   const dbRef = ref(database)
   await update(dbRef, updates)
+}
+
+// Basketball tier migration (admin, basketball only)
+// Known automatic mappings — schools with no tier still require a manual choice
+const BASKETBALL_TIER_AUTO_MAP = { Gold: 'Stripes', Silver: 'Regional', Bronze: 'Regional' }
+const BASKETBALL_NEW_TIERS = ['S-Tier', 'Stripes', 'Regional']
+
+// Returns the specific tier override for a school by name+gender, or:
+//   null      → exclude from migration (not a Select school)
+//   undefined → use the auto-map (no override)
+function getBasketballSchoolOverride(name, gender) {
+  if (!name) return undefined
+  const n = name.toLowerCase()
+  const g = (gender || 'Boys').toLowerCase()
+
+  // Not Select — exclude from migration (belt+suspenders alongside isSelect===false)
+  if (n.includes('pace') && (n.includes('monsignor') || n.includes('pace high'))) return null
+  if (n.includes('brewster')) return null
+  if (n.includes("st. joe") || n.includes("st joe") || n.includes('metuchen')) return null
+
+  // S-Tier by name
+  if (n.includes('prolific')) return 'S-Tier'
+  if (n.includes('spire') && !n.includes('international') && g === 'boys') return 'S-Tier'
+  if (n.includes('columbus')) return 'S-Tier'
+  if (n.includes('dme')) return 'S-Tier'          // both boys and girls DME
+  if (n.includes('sunrise christian')) return 'S-Tier'
+
+  // Blank schools with known regional mapping
+  if (n.includes('spalding')) return 'Regional'
+  if ((n.includes('spire') && n.includes('international')) || (n.includes('spire') && g === 'girls')) return 'Regional'
+  if (n.includes('st francis') || n.includes('st. francis')) return 'Regional'
+
+  // Blank school with Stripes mapping
+  if (n.includes('academy of central florida') || n.includes('central florida')) return 'Stripes'
+
+  return undefined // use auto-map
+}
+
+// Returns records that need attention: auto-mapped ones pre-filled, others left blank.
+// Active programs only (isArchived !== true). Targets included as-is (no archive flag).
+// Non-Select programs (isSelect===false) are excluded.
+export const getBasketballTierMigrationPreview = async () => {
+  const { get } = await import('firebase/database')
+  const [progSnap, targSnap] = await Promise.all([
+    get(ref(database, 'programs/basketball')),
+    get(ref(database, 'targetPrograms/basketball')),
+  ])
+
+  const records = []
+  let archivedExcluded = 0
+
+  // useOverrides: true for programs (name-based S-Tier/exclusion rules apply)
+  //               false for targets (auto-map only — overrides were decided for programs)
+  const scan = (snap, kind, fbPath, useOverrides) => {
+    if (!snap.exists()) return
+    for (const [id, record] of Object.entries(snap.val())) {
+      if (record.isArchived) { archivedExcluded++; continue }
+      if (record.isSelect === false) continue // not a Select program
+      const currentTier = record.level || ''
+      if (BASKETBALL_NEW_TIERS.includes(currentTier)) continue // already migrated
+      let suggestedTier
+      if (useOverrides) {
+        const override = getBasketballSchoolOverride(record.name, record.gender)
+        if (override === null) continue // explicitly non-Select (programs only)
+        suggestedTier = override !== undefined ? override : (BASKETBALL_TIER_AUTO_MAP[currentTier] || '')
+      } else {
+        suggestedTier = BASKETBALL_TIER_AUTO_MAP[currentTier] || ''
+      }
+      records.push({
+        id,
+        name: record.name || id,
+        gender: record.gender || '',
+        city: record.city || '',
+        state: record.state || '',
+        kind,
+        fbPath,
+        currentTier,
+        suggestedTier,
+      })
+    }
+  }
+
+  scan(progSnap, 'program', 'programs/basketball', true)
+  scan(targSnap, 'target', 'targetPrograms/basketball', false)
+  return { records, archivedExcluded }
+}
+
+// assignments: { '<fbPath>/<id>': newTier } — only records with a non-empty tier
+export const executeBasketballTierMigration = async (assignments) => {
+  const updates = {}
+  for (const [path, tier] of Object.entries(assignments)) {
+    if (tier && BASKETBALL_NEW_TIERS.includes(tier)) {
+      updates[`${path}/level`] = tier
+    }
+  }
+  if (Object.keys(updates).length > 0) {
+    const dbRef = ref(database)
+    await update(dbRef, updates)
+  }
+  return Object.keys(updates).length
+}
+
+// ── 3SSB Team Import ──────────────────────────────────────────────────────────
+
+// Returns { toAdd: [{name, gender, logo}], existing: [{name, gender}] }
+// Compares SSB3_TEAMS against programs/3ssb in Firebase (match: name + gender, case-insensitive).
+export const get3SSBImportPreview = async () => {
+  const { SSB3_TEAMS } = await import('./data/ssb3Teams')
+  const snap = await get(ref(database, 'programs/3ssb'))
+  const existing = snap.exists()
+    ? Object.values(snap.val()).map(p => ({ name: (p.name || '').toLowerCase(), gender: (p.gender || '').toLowerCase() }))
+    : []
+
+  const toAdd = []
+  const alreadyExist = []
+  for (const team of SSB3_TEAMS) {
+    const dup = existing.find(e => e.name === team.name.toLowerCase() && e.gender === team.gender.toLowerCase())
+    if (dup) {
+      alreadyExist.push(team)
+    } else {
+      toAdd.push(team)
+    }
+  }
+  return { toAdd, existing: alreadyExist }
+}
+
+// Writes toAdd entries to programs/3ssb. Each gets a push-key id.
+export const execute3SSBImport = async (teams) => {
+  const programsRef = ref(database, 'programs/3ssb')
+  const updates = {}
+  for (const team of teams) {
+    const newRef = push(programsRef)
+    updates[`programs/3ssb/${newRef.key}`] = {
+      id: newRef.key,
+      name: team.name,
+      gender: team.gender,
+      logo: team.logo,
+      sport: '3ssb',
+    }
+  }
+  if (Object.keys(updates).length > 0) {
+    await update(ref(database), updates)
+  }
+  return Object.keys(updates).length
 }
 
 export { database, auth, sanitizeEmailForKey }

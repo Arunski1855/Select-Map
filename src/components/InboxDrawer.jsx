@@ -36,7 +36,7 @@ const extractActionText = (msg) => {
   return match ? match[1] : msg
 }
 
-function InboxDrawer({ isOpen, onClose, user, onNavigateToTarget }) {
+function InboxDrawer({ isOpen, onClose, user, onNavigateToTarget, onNavigateToProgram }) {
   const [notifications, setNotifications] = useState([])
   const [swipeOffsets, setSwipeOffsets] = useState({})
   const swipeRef = useRef({ id: null, startX: 0, deltaX: 0, swiped: false })
@@ -65,11 +65,14 @@ function InboxDrawer({ isOpen, onClose, user, onNavigateToTarget }) {
   const handleClickRow = useCallback(async (notif) => {
     if (swipeRef.current.swiped) return
     await handleMarkRead(notif)
-    if (notif.targetId && onNavigateToTarget) {
+    if (notif.programId && onNavigateToProgram) {
+      onNavigateToProgram({ programId: notif.programId, sport: notif.sport, actionItemId: notif.actionItemId })
+      onClose()
+    } else if (notif.targetId && onNavigateToTarget) {
       onNavigateToTarget({ targetId: notif.targetId, sport: notif.sport, actionItemId: notif.actionItemId })
       onClose()
     }
-  }, [handleMarkRead, onNavigateToTarget, onClose])
+  }, [handleMarkRead, onNavigateToTarget, onNavigateToProgram, onClose])
 
   const handleTouchStart = useCallback((e, notifId) => {
     swipeRef.current = { id: notifId, startX: e.touches[0].clientX, deltaX: 0, swiped: false }
@@ -147,8 +150,8 @@ function InboxDrawer({ isOpen, onClose, user, onNavigateToTarget }) {
                 )
               }
               const { notif } = item
-              const isClickable = !!(notif.targetId && onNavigateToTarget)
-              const title = notif.targetName || 'Action Item'
+              const isClickable = !!(notif.targetId && onNavigateToTarget) || !!(notif.programId && onNavigateToProgram)
+              const title = notif.targetName || notif.programName || 'Action Item'
               const preview = extractActionText(notif.message)
               const initial = getSenderInitial(notif.fromUser)
               const offset = swipeOffsets[notif.id] ?? null
@@ -157,7 +160,6 @@ function InboxDrawer({ isOpen, onClose, user, onNavigateToTarget }) {
 
               return (
                 <div key={notif.id} className="inbox-row-wrapper">
-                  {/* Swipe-reveal action */}
                   {!notif.read && (
                     <div className="inbox-swipe-action" style={{ opacity: revealOpacity }}>
                       ✓ READ
@@ -177,17 +179,14 @@ function InboxDrawer({ isOpen, onClose, user, onNavigateToTarget }) {
                       transition: isTracking ? 'none' : 'transform 250ms ease-out',
                     }}
                   >
-                    {/* Unread dot column */}
                     <div className="inbox-dot-col">
                       {!notif.read && <span className="inbox-unread-dot" />}
                     </div>
 
-                    {/* Square thumbnail */}
                     <div className={`inbox-thumb${notif.read ? '' : ' unread'}`}>
                       <span className="inbox-thumb-initial">{initial}</span>
                     </div>
 
-                    {/* Content */}
                     <div className="inbox-row-content">
                       <div className="inbox-row-title-row">
                         <span className="inbox-row-title">{title}</span>

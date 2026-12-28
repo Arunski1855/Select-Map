@@ -23,6 +23,12 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Check required features and tabs
+        run: npm run check-features
+
+      - name: Test tab-switch program counts
+        run: npm run test-tab-switch
+
       - name: Build
         run: npm run build
         env:
@@ -35,3 +41,15 @@ jobs:
           VITE_FIREBASE_MESSAGING_SENDER_ID: ci_placeholder
           VITE_FIREBASE_APP_ID: ci_placeholder
           VITE_SENTRY_DSN: ''
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Build test app
+        run: npx vite build --config vite.test.config.js
+
+      - name: Mobile reachability check
+        run: |
+          npx vite preview --config vite.test.config.js --port 5174 &
+          sleep 3
+          CHECK_URL=http://localhost:5174/test-app.html npm run check-mobile
