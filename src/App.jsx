@@ -3057,6 +3057,8 @@ function App() {
   const [renewalOutreachAll, setRenewalOutreachAll] = useState({})
   // Renewal reminders for the whole sport: keyed by programId
   const [renewalRemindersAll, setRenewalRemindersAll] = useState({})
+  // Contract details for the currently-selected targets sport (separate from allContractDetails which clears on targets tab)
+  const [targetsSportContracts, setTargetsSportContracts] = useState({})
 
   // Contract dashboard and map layer
   const [allContractDetails, setAllContractDetails] = useState({})
@@ -3354,13 +3356,14 @@ function App() {
     return () => unsubscribe()
   }, [activeTab, targetsSport])
 
-  // Subscribe to renewal outreach + reminders for the targets sport
+  // Subscribe to renewal outreach + reminders + contracts for the targets sport
   useEffect(() => {
     if (!isUserAllowed) return
     const sport = targetsSport
     const unsubOut = subscribeToAllRenewalOutreach(sport, setRenewalOutreachAll)
     const unsubRem = subscribeToAllRenewalReminders(sport, setRenewalRemindersAll)
-    return () => { unsubOut(); unsubRem() }
+    const unsubCon = subscribeToAllContractDetails(sport, setTargetsSportContracts)
+    return () => { unsubOut(); unsubRem(); unsubCon() }
   }, [isUserAllowed, targetsSport]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Fire inbox notifications for any renewal reminder whose date has arrived
@@ -3371,7 +3374,6 @@ function App() {
       if (!reminder || !reminder.date) return
       if (reminder.notifiedAt) return
       if (reminder.date > today) return
-      // Find program name from allContractDetails keys or programs list
       const progName = programs.find(p => p.id === programId)?.name || programId
       addUserNotification(user.email, {
         type: 'renewal_reminder',
@@ -4070,15 +4072,7 @@ function App() {
   // Renewal programs split by outreach status (for the targets dashboard)
   const renewalProgramsSplit = useMemo(() => {
     const renewalYear = new Date().getFullYear() + 1
-    // Filter programs in the current targets sport that have expiring contracts
-    const sport = targetsSport
-    const sportPrograms = programs.filter(p => {
-      const sportKey = sport === 'basketball' ? 'basketball' : 'football'
-      // programs loaded for all tabs; filter by matching sport stored in Firebase
-      return p._sport === sportKey || p.sport === sportKey
-    })
-    // Use allContractDetails across all loaded programs
-    const renewal = Object.entries(allContractDetails)
+    const renewal = Object.entries(targetsSportContracts)
       .filter(([, contract]) => {
         if (!contract) return false
         if (contract[`contractExpiring${renewalYear}`]) return true
@@ -4096,7 +4090,7 @@ function App() {
     const contacted = renewal.filter(p => p.contacted)
     const notContacted = renewal.filter(p => !p.contacted)
     return { contacted, notContacted, total: renewal.length }
-  }, [allContractDetails, renewalOutreachAll, renewalRemindersAll, programs, targetsSport])
+  }, [targetsSportContracts, renewalOutreachAll, renewalRemindersAll, programs])
 
   // Drag and drop handlers for Kanban
   const handleDragStart = useCallback((e, target) => {

@@ -154,7 +154,7 @@ export const deleteTargetRankingMetric = async () => {}
 
 export const subscribeToAllContractDetails = (tab, callback) => {
   if (typeof callback === 'function') {
-    callback({ basketball: {}, football: {}, sterling: {}, 'all-football': {}, '3ssb': {} })
+    callback({})
   }
   return () => {}
 }
