@@ -5175,11 +5175,6 @@ function App() {
                 <span className="td-kpi-label">Signed</span>
               </div>
               <div className="td-kpi-divider" />
-              <div className="td-kpi-item">
-                <span className="td-kpi-value">{targetKPIs.conversionRate}%</span>
-                <span className="td-kpi-label">Win Rate</span>
-              </div>
-              <div className="td-kpi-divider" />
               <div className="td-kpi-item td-kpi-warning">
                 <span className="td-kpi-value">{targetKPIs.atRisk}</span>
                 <span className="td-kpi-label">At Risk</span>
