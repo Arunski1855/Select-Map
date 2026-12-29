@@ -14863,3 +14863,113 @@ textarea {
 .renewal-log-btn {
   margin-top: 4px;
 }
+
+/* ── Renewal Outreach List (Targets Dashboard) ─────────────────────────────── */
+.td-renewal-row {
+  margin-top: 16px;
+  padding: 16px;
+  background: var(--panel-bg, #111);
+  border: 1px solid var(--border-color, #333);
+}
+
+.td-renewal-header {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.td-renewal-title {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--text-primary, #fff);
+  margin: 0;
+  font-family: 'adidas FG', 'adidasFG', sans-serif;
+  font-style: italic;
+  text-transform: uppercase;
+}
+
+.td-renewal-meta {
+  font-size: 11px;
+  letter-spacing: 0.05em;
+  color: var(--text-muted, #888);
+}
+
+.td-renewal-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.td-renewal-col-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  margin-bottom: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border-color, #333);
+}
+
+.td-renewal-col-label--contacted {
+  color: #E500A4;
+}
+
+.td-renewal-col-label--not-contacted {
+  color: var(--text-muted, #888);
+}
+
+.td-renewal-empty {
+  font-size: 11px;
+  color: var(--text-muted, #888);
+  letter-spacing: 0.05em;
+  padding: 4px 0;
+}
+
+.td-renewal-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 8px;
+  margin-bottom: 4px;
+  cursor: pointer;
+  transition: background 200ms;
+  gap: 8px;
+}
+
+.td-renewal-item:hover {
+  background: var(--hover-bg, rgba(255,255,255,0.05));
+}
+
+.td-renewal-item--contacted {
+  border-left: 2px solid #E500A4;
+}
+
+.td-renewal-item--not-contacted {
+  border-left: 2px solid var(--border-color, #333);
+}
+
+.td-renewal-item-name {
+  font-size: 12px;
+  letter-spacing: 0.05em;
+  color: var(--text-primary, #fff);
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.td-renewal-item-reminder {
+  font-size: 10px;
+  letter-spacing: 0.05em;
+  color: var(--text-muted, #888);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+@media (max-width: 600px) {
+  .td-renewal-columns {
+    grid-template-columns: 1fr;
+  }
+}

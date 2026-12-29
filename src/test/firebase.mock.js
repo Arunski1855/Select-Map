@@ -324,3 +324,6 @@ export const subscribeToRenewalOutreach = (a, b, cb) => { cb([]); return () => {
 export const deleteRenewalContact = async () => {}
 export const setRenewalReminder = async () => {}
 export const subscribeToRenewalReminder = (a, b, cb) => { cb(null); return () => {} }
+export const subscribeToAllRenewalOutreach = (a, cb) => { cb({}); return () => {} }
+export const subscribeToAllRenewalReminders = (a, cb) => { cb({}); return () => {} }
+export const markRenewalReminderNotified = async () => {}

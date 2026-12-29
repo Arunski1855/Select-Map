@@ -1096,4 +1096,36 @@ export const subscribeToRenewalReminder = (sport, programId, callback) => {
   })
 }
 
+// Subscribe to ALL outreach for a sport; returns { [programId]: entries[] }
+export const subscribeToAllRenewalOutreach = (sport, callback) => {
+  const sportRef = ref(database, `renewalOutreach/${sport}`)
+  return onValue(sportRef, (snapshot) => {
+    const data = snapshot.val() || {}
+    const result = {}
+    Object.entries(data).forEach(([programId, entries]) => {
+      result[programId] = entries ? Object.values(entries).sort((a, b) => b.timestamp - a.timestamp) : []
+    })
+    callback(result)
+  }, (error) => {
+    logger.error('Firebase all renewal outreach error:', error)
+    callback({})
+  })
+}
+
+// Subscribe to ALL reminders for a sport; returns { [programId]: { date, setBy, setAt, notifiedAt? } }
+export const subscribeToAllRenewalReminders = (sport, callback) => {
+  const sportRef = ref(database, `renewalReminders/${sport}`)
+  return onValue(sportRef, (snapshot) => {
+    callback(snapshot.val() || {})
+  }, (error) => {
+    logger.error('Firebase all renewal reminders error:', error)
+    callback({})
+  })
+}
+
+export const markRenewalReminderNotified = async (sport, programId) => {
+  const notifRef = ref(database, `renewalReminders/${sport}/${programId}/notifiedAt`)
+  await set(notifRef, Date.now())
+}
+
 export { database, auth, sanitizeEmailForKey }
