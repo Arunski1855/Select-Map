@@ -48,7 +48,11 @@ import {
   addCompetitorEvent,
   updateCompetitorEvent,
   deleteCompetitorEvent,
-  getBackupPin
+  getBackupPin,
+  subscribeToAllRenewalOutreach,
+  subscribeToAllRenewalReminders,
+  markRenewalReminderNotified,
+  addUserNotification
 } from './firebase'
 import AddProgramForm from './components/AddProgramForm'
 import AddEventForm from './components/AddEventForm'
@@ -3049,6 +3053,12 @@ function App() {
   const [dragOverColumn, setDragOverColumn] = useState(null)
   const [showTargetExportMenu, setShowTargetExportMenu] = useState(false)
   const [isExportingRenewals, setIsExportingRenewals] = useState(false)
+  // Renewal outreach: keyed by programId, value is array of contact log entries
+  const [renewalOutreachAll, setRenewalOutreachAll] = useState({})
+  // Renewal reminders for the whole sport: keyed by programId
+  const [renewalRemindersAll, setRenewalRemindersAll] = useState({})
+  // Contract details for the currently-selected targets sport (separate from allContractDetails which clears on targets tab)
+  const [targetsSportContracts, setTargetsSportContracts] = useState({})
 
   // Contract dashboard and map layer
   const [allContractDetails, setAllContractDetails] = useState({})
@@ -3345,6 +3355,36 @@ function App() {
     })
     return () => unsubscribe()
   }, [activeTab, targetsSport])
+
+  // Subscribe to renewal outreach + reminders + contracts for the targets sport
+  useEffect(() => {
+    if (!isUserAllowed) return
+    const sport = targetsSport
+    const unsubOut = subscribeToAllRenewalOutreach(sport, setRenewalOutreachAll)
+    const unsubRem = subscribeToAllRenewalReminders(sport, setRenewalRemindersAll)
+    const unsubCon = subscribeToAllContractDetails(sport, setTargetsSportContracts)
+    return () => { unsubOut(); unsubRem(); unsubCon() }
+  }, [isUserAllowed, targetsSport]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Fire inbox notifications for any renewal reminder whose date has arrived
+  useEffect(() => {
+    if (!isUserAllowed || !user?.email) return
+    const today = new Date().toISOString().slice(0, 10)
+    Object.entries(renewalRemindersAll).forEach(([programId, reminder]) => {
+      if (!reminder || !reminder.date) return
+      if (reminder.notifiedAt) return
+      if (reminder.date > today) return
+      const progName = programs.find(p => p.id === programId)?.name || programId
+      addUserNotification(user.email, {
+        type: 'renewal_reminder',
+        message: `Renewal follow-up reminder: ${progName}`,
+        targetId: programId,
+        targetName: progName,
+        timestamp: Date.now(),
+      }).catch(() => {})
+      markRenewalReminderNotified(targetsSport, programId).catch(() => {})
+    })
+  }, [renewalRemindersAll, isUserAllowed, user]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Open a pending inbox navigation once the right sport's list has loaded
   useEffect(() => {
@@ -4028,6 +4068,29 @@ function App() {
         addedBy: t.addedBy
       }))
   }, [targetPrograms])
+
+  // Renewal programs split by outreach status (for the targets dashboard)
+  const renewalProgramsSplit = useMemo(() => {
+    const renewalYear = new Date().getFullYear() + 1
+    const renewal = Object.entries(targetsSportContracts)
+      .filter(([, contract]) => {
+        if (!contract) return false
+        if (contract[`contractExpiring${renewalYear}`]) return true
+        const years = contract.term?.match(/\b(20\d{2})\b/g)?.map(Number) || []
+        const termEndYear = years.length > 0 ? Math.max(...years) : null
+        return termEndYear === renewalYear
+      })
+      .map(([programId]) => ({
+        id: programId,
+        name: programs.find(p => p.id === programId)?.name || programId,
+        logo: programs.find(p => p.id === programId)?.logo || '',
+        contacted: (renewalOutreachAll[programId]?.length || 0) > 0,
+        reminder: renewalRemindersAll[programId] || null,
+      }))
+    const contacted = renewal.filter(p => p.contacted)
+    const notContacted = renewal.filter(p => !p.contacted)
+    return { contacted, notContacted, total: renewal.length }
+  }, [targetsSportContracts, renewalOutreachAll, renewalRemindersAll, programs])
 
   // Drag and drop handlers for Kanban
   const handleDragStart = useCallback((e, target) => {
@@ -5426,6 +5489,68 @@ function App() {
                   </div>
 
                 </div>
+
+                {/* Renewal Outreach Status — full-width row below main grid */}
+                {isUserAllowed && renewalProgramsSplit.total > 0 && (
+                  <div className="td-renewal-row">
+                    <div className="td-renewal-header">
+                      <h3 className="td-renewal-title">RENEWAL OUTREACH</h3>
+                      <span className="td-renewal-meta">
+                        {renewalProgramsSplit.contacted.length} / {renewalProgramsSplit.total} contacted
+                      </span>
+                    </div>
+                    <div className="td-renewal-columns">
+                      <div className="td-renewal-col">
+                        <div className="td-renewal-col-label td-renewal-col-label--contacted">
+                          CONTACTED ({renewalProgramsSplit.contacted.length})
+                        </div>
+                        {renewalProgramsSplit.contacted.length === 0 ? (
+                          <div className="td-renewal-empty">None yet</div>
+                        ) : (
+                          renewalProgramsSplit.contacted.map(p => (
+                            <div key={p.id} className="td-renewal-item td-renewal-item--contacted"
+                              onClick={() => {
+                                const prog = programs.find(pr => pr.id === p.id)
+                                if (prog) setSelectedProgram(prog)
+                              }}
+                            >
+                              <span className="td-renewal-item-name">{p.name}</span>
+                              {p.reminder && !p.reminder.notifiedAt && (
+                                <span className="td-renewal-item-reminder" title={`Follow-up: ${p.reminder.date}`}>
+                                  {p.reminder.date}
+                                </span>
+                              )}
+                            </div>
+                          ))
+                        )}
+                      </div>
+                      <div className="td-renewal-col">
+                        <div className="td-renewal-col-label td-renewal-col-label--not-contacted">
+                          NOT CONTACTED ({renewalProgramsSplit.notContacted.length})
+                        </div>
+                        {renewalProgramsSplit.notContacted.length === 0 ? (
+                          <div className="td-renewal-empty">All contacted!</div>
+                        ) : (
+                          renewalProgramsSplit.notContacted.map(p => (
+                            <div key={p.id} className="td-renewal-item td-renewal-item--not-contacted"
+                              onClick={() => {
+                                const prog = programs.find(pr => pr.id === p.id)
+                                if (prog) setSelectedProgram(prog)
+                              }}
+                            >
+                              <span className="td-renewal-item-name">{p.name}</span>
+                              {p.reminder && (
+                                <span className="td-renewal-item-reminder" title={`Follow-up: ${p.reminder.date}`}>
+                                  {p.reminder.date}
+                                </span>
+                              )}
+                            </div>
+                          ))
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
             ) : targetDashboardView === 'kanban' ? (
               /* Improved Kanban Pipeline View with Drag & Drop */

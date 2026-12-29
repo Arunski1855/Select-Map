@@ -18,7 +18,12 @@ import {
   updateContractDetails,
   addContractHistory,
   subscribeToContractHistory,
-  updateProgramHistoricals
+  updateProgramHistoricals,
+  addRenewalContact,
+  subscribeToRenewalOutreach,
+  deleteRenewalContact,
+  setRenewalReminder,
+  subscribeToRenewalReminder,
 } from '../firebase'
 import ProgramCard from './ProgramCard'
 import ActionsTab from './ActionsTab'
@@ -155,6 +160,15 @@ function DetailPanel({ program: initialProgram, mtZionPrograms, sport, isOpen, o
   })
   const [contractLoading, setContractLoading] = useState(false)
 
+  // Renewal outreach state
+  const [renewalContacts, setRenewalContacts] = useState([])
+  const [renewalReminder, setRenewalReminder] = useState(null)
+  const [showOutreachForm, setShowOutreachForm] = useState(false)
+  const [outreachForm, setOutreachForm] = useState({ date: '', method: 'Email', notes: '' })
+  const [outreachLoading, setOutreachLoading] = useState(false)
+  const [reminderInput, setReminderInput] = useState('')
+  const [reminderSaving, setReminderSaving] = useState(false)
+
   // Bottom sheet drag state
   const [sheetHeight, setSheetHeight] = useState(null)
   const [isDragging, setIsDragging] = useState(false)
@@ -186,13 +200,21 @@ function DetailPanel({ program: initialProgram, mtZionPrograms, sport, isOpen, o
     // Clear stale data first so old program's contract doesn't linger
     setContractDetails(null)
     setContractHistory([])
+    setRenewalContacts([])
+    setRenewalReminder(null)
+    setReminderInput('')
 
     if (!program?.id || !sport || sport === 'events' || !isUserAllowed) {
       return
     }
     const unsub1 = subscribeToContractDetails(sport, program.id, setContractDetails)
     const unsub2 = subscribeToContractHistory(sport, program.id, setContractHistory)
-    return () => { unsub1(); unsub2() }
+    const unsub3 = subscribeToRenewalOutreach(sport, program.id, setRenewalContacts)
+    const unsub4 = subscribeToRenewalReminder(sport, program.id, (r) => {
+      setRenewalReminder(r)
+      setReminderInput(r?.date || '')
+    })
+    return () => { unsub1(); unsub2(); unsub3(); unsub4() }
   }, [program?.id, sport, isUserAllowed])
 
   useEffect(() => {
@@ -650,6 +672,47 @@ function DetailPanel({ program: initialProgram, mtZionPrograms, sport, isOpen, o
       alert('Failed to save contract details. Please try again.')
     } finally {
       setContractLoading(false)
+    }
+  }
+
+  // Renewal outreach handlers
+  const handleLogOutreach = async () => {
+    if (!user || !program?.id) return
+    const date = outreachForm.date || new Date().toISOString().split('T')[0]
+    setOutreachLoading(true)
+    try {
+      await addRenewalContact(sport, program.id, {
+        date,
+        method: outreachForm.method,
+        notes: outreachForm.notes.trim(),
+        contactedBy: user.email,
+        timestamp: Date.now(),
+      })
+      setOutreachForm({ date: '', method: 'Email', notes: '' })
+      setShowOutreachForm(false)
+    } catch (err) {
+      console.error('Renewal outreach save failed:', err)
+      alert('Failed to save. Please try again.')
+    } finally {
+      setOutreachLoading(false)
+    }
+  }
+
+  const handleDeleteOutreachEntry = async (entryId) => {
+    if (!window.confirm('Remove this outreach entry?')) return
+    try { await deleteRenewalContact(sport, program.id, entryId) }
+    catch (err) { console.error(err) }
+  }
+
+  const handleSaveReminder = async () => {
+    if (!user || !program?.id) return
+    setReminderSaving(true)
+    try {
+      await setRenewalReminder(sport, program.id, reminderInput || null, user.email)
+    } catch (err) {
+      console.error('Reminder save failed:', err)
+    } finally {
+      setReminderSaving(false)
     }
   }
 
@@ -1518,6 +1581,143 @@ function DetailPanel({ program: initialProgram, mtZionPrograms, sport, isOpen, o
                 </div>
               </div>
             )}
+
+            {/* Renewal Outreach */}
+            <div className="renewal-outreach-section">
+              <div className="renewal-outreach-header">
+                <span className="renewal-outreach-heading">RENEWAL OUTREACH</span>
+                <span className={`renewal-status-badge ${renewalContacts.length > 0 ? 'contacted' : 'not-contacted'}`}>
+                  {renewalContacts.length > 0 ? 'CONTACTED' : 'NOT CONTACTED'}
+                </span>
+              </div>
+
+              {/* Reminder row */}
+              <div className="renewal-reminder-row">
+                <label className="renewal-reminder-label">Follow-up reminder</label>
+                <div className="renewal-reminder-controls">
+                  <input
+                    type="date"
+                    className="renewal-reminder-input"
+                    value={reminderInput}
+                    onChange={e => setReminderInput(e.target.value)}
+                    onKeyDown={e => { if (e.key === 'Enter') handleSaveReminder() }}
+                  />
+                  <button
+                    type="button"
+                    className="renewal-reminder-save-btn"
+                    onClick={handleSaveReminder}
+                    disabled={reminderSaving || reminderInput === (renewalReminder?.date || '')}
+                  >
+                    {reminderSaving ? '...' : 'Set'}
+                  </button>
+                  {renewalReminder?.date && (
+                    <button
+                      type="button"
+                      className="renewal-reminder-clear-btn"
+                      onClick={async () => {
+                        setReminderInput('')
+                        setReminderSaving(true)
+                        try { await setRenewalReminder(sport, program.id, null, user.email) }
+                        catch (err) { console.error(err) }
+                        finally { setReminderSaving(false) }
+                      }}
+                      disabled={reminderSaving}
+                    >✕</button>
+                  )}
+                </div>
+              </div>
+
+              {/* Outreach log */}
+              {renewalContacts.length > 0 && (
+                <div className="renewal-log">
+                  {renewalContacts.map(entry => (
+                    <div key={entry.id} className="renewal-log-entry">
+                      <div className="renewal-log-entry-top">
+                        <span className="renewal-method-badge">{entry.method}</span>
+                        <span className="renewal-log-date">
+                          {new Date(entry.date + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).toUpperCase()}
+                        </span>
+                        <span className="renewal-log-by">{entry.contactedBy?.split('@')[0]}</span>
+                        {isUserAllowed && (
+                          <button
+                            type="button"
+                            className="renewal-log-delete"
+                            onClick={() => handleDeleteOutreachEntry(entry.id)}
+                          >✕</button>
+                        )}
+                      </div>
+                      {entry.notes && (
+                        <p className="renewal-log-notes">{entry.notes}</p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Log contact form */}
+              {isUserAllowed && (
+                <>
+                  {showOutreachForm ? (
+                    <div className="renewal-form">
+                      <div className="renewal-form-fields">
+                        <div className="renewal-form-row">
+                          <label className="renewal-form-label">Date</label>
+                          <input
+                            type="date"
+                            className="renewal-form-input"
+                            value={outreachForm.date}
+                            onChange={e => setOutreachForm(prev => ({ ...prev, date: e.target.value }))}
+                          />
+                        </div>
+                        <div className="renewal-form-row">
+                          <label className="renewal-form-label">Method</label>
+                          <div className="renewal-method-toggle">
+                            {['Email', 'Call', 'Meeting', 'Text'].map(m => (
+                              <button
+                                key={m}
+                                type="button"
+                                className={`renewal-method-btn${outreachForm.method === m ? ' active' : ''}`}
+                                onClick={() => setOutreachForm(prev => ({ ...prev, method: m }))}
+                              >{m}</button>
+                            ))}
+                          </div>
+                        </div>
+                        <div className="renewal-form-row">
+                          <label className="renewal-form-label">Notes</label>
+                          <textarea
+                            className="renewal-form-textarea"
+                            rows={2}
+                            placeholder="Optional notes..."
+                            value={outreachForm.notes}
+                            onChange={e => setOutreachForm(prev => ({ ...prev, notes: e.target.value }))}
+                          />
+                        </div>
+                      </div>
+                      <div className="renewal-form-actions">
+                        <button
+                          type="button"
+                          className="contract-cancel-btn"
+                          onClick={() => { setShowOutreachForm(false); setOutreachForm({ date: '', method: 'Email', notes: '' }) }}
+                          disabled={outreachLoading}
+                        >Cancel</button>
+                        <button
+                          type="button"
+                          className="contract-save-btn"
+                          onClick={handleLogOutreach}
+                          disabled={outreachLoading}
+                        >{outreachLoading ? 'Saving...' : 'Log Contact →'}</button>
+                      </div>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      className="contract-edit-btn renewal-log-btn"
+                      onClick={() => setShowOutreachForm(true)}
+                    >+ Log Outreach Contact</button>
+                  )}
+                </>
+              )}
+            </div>
           </div>
         )}
 

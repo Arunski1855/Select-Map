@@ -11,9 +11,9 @@ const MOCK_USER = {
 
 const _programs = {
   basketball: [
-    { id: 'bball1', name: 'Riverside Elite', city: 'Riverside', state: 'CA', tier: 'Sel3ct', isSelect: true, gender: 'boys', logo: '', coordinates: [33.98, -117.37], region: 'West' },
-    { id: 'bball2', name: 'Westside Prep', city: 'Los Angeles', state: 'CA', tier: 'Stripes', isSelect: true, gender: 'boys', logo: '', coordinates: [34.05, -118.24], region: 'West' },
-    { id: 'bball3', name: 'Eastview HS', city: 'Atlanta', state: 'GA', tier: 'Regional', isSelect: true, gender: 'girls', logo: '', coordinates: [33.75, -84.39], region: 'South' },
+    { id: 'bball1', name: 'Riverside Elite', city: 'Riverside', state: 'CA', tier: 'Sel3ct', isSelect: true, gender: 'Boys', logo: '', coordinates: [33.98, -117.37], region: 'West', level: 'S-Tier' },
+    { id: 'bball2', name: 'Westside Prep', city: 'Los Angeles', state: 'CA', tier: 'Stripes', isSelect: true, gender: 'Boys', logo: '', coordinates: [34.05, -118.24], region: 'West', level: 'Stripes' },
+    { id: 'bball3', name: 'Eastview HS', city: 'Atlanta', state: 'GA', tier: 'Regional', isSelect: true, gender: 'Girls', logo: '', coordinates: [33.75, -84.39], region: 'South', level: 'Regional' },
   ],
   football: [
     { id: 'fb1', name: 'KC Warriors', city: 'Kansas City', state: 'MO', level: 'Mahomes', isSelect: true, logo: '', coordinates: [39.09, -94.57], region: 'Midwest' },
@@ -154,7 +154,7 @@ export const deleteTargetRankingMetric = async () => {}
 
 export const subscribeToAllContractDetails = (tab, callback) => {
   if (typeof callback === 'function') {
-    callback({ basketball: {}, football: {}, sterling: {}, 'all-football': {}, '3ssb': {} })
+    callback({})
   }
   return () => {}
 }
@@ -317,3 +317,13 @@ export const updateTargetActionItem = async (sport, targetId, itemId, updates) =
   const items = _actionItems[sport]?.[targetId] || {}
   if (items[itemId]) Object.assign(items[itemId], updates)
 }
+
+// Renewal outreach stubs
+export const addRenewalContact = async () => {}
+export const subscribeToRenewalOutreach = (a, b, cb) => { cb([]); return () => {} }
+export const deleteRenewalContact = async () => {}
+export const setRenewalReminder = async () => {}
+export const subscribeToRenewalReminder = (a, b, cb) => { cb(null); return () => {} }
+export const subscribeToAllRenewalOutreach = (a, cb) => { cb({}); return () => {} }
+export const subscribeToAllRenewalReminders = (a, cb) => { cb({}); return () => {} }
+export const markRenewalReminderNotified = async () => {}
