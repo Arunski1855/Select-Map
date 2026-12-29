@@ -45,6 +45,11 @@ function validateAttachmentFile(file) {
 function ActionsTab({ targetId, programId, sport, targetName, user, allowedUsers, isUserAllowed, pendingItems = [], onPendingChange, scrollToItemId }) {
   const isProg = !!programId
   const entityId = programId || targetId
+  // allowedUsers from Firebase is { key, email, tabs }[]; normalise to string[]
+  const allowedEmails = useMemo(
+    () => (allowedUsers || []).map(u => (typeof u === 'string' ? u : u?.email)).filter(Boolean),
+    [allowedUsers]
+  )
   const [actionItems, setActionItems] = useState([])
   const [subscribeError, setSubscribeError] = useState(null)
   const itemRefs = useRef({})
@@ -85,10 +90,10 @@ function ActionsTab({ targetId, programId, sport, targetName, user, allowedUsers
   const tagSuggestions = useMemo(() => {
     if (!tagInput.trim()) return []
     const q = tagInput.toLowerCase()
-    return (allowedUsers || []).filter(email =>
+    return allowedEmails.filter(email =>
       email.toLowerCase().includes(q) && !taggedUsers.includes(email)
     ).slice(0, 5)
-  }, [tagInput, allowedUsers, taggedUsers])
+  }, [tagInput, allowedEmails, taggedUsers])
 
   const resetForm = () => {
     setShowActionForm(false)
@@ -320,7 +325,7 @@ function ActionsTab({ targetId, programId, sport, targetName, user, allowedUsers
   const handleTagKeyDown = (e) => {
     if (e.key === 'Enter' && tagInput.trim()) {
       e.preventDefault()
-      const match = (allowedUsers || []).find(email =>
+      const match = allowedEmails.find(email =>
         email.toLowerCase() === tagInput.toLowerCase().trim()
       )
       if (match && !taggedUsers.includes(match)) {
