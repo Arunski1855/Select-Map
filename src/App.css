@@ -14868,8 +14868,8 @@ textarea {
 .td-renewal-row {
   margin-top: 16px;
   padding: 16px;
-  background: var(--panel-bg, #111);
-  border: 1px solid var(--border-color, #333);
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
 }
 
 .td-renewal-header {
