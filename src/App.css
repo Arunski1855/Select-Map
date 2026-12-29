@@ -8644,8 +8644,7 @@ textarea {
   display: grid;
   grid-template-columns: minmax(280px, 1fr) minmax(280px, 1fr);
   gap: 24px;
-  flex: 1;
-  min-height: 0;
+  flex: none;
 }
 
 .td-dashboard-main--with-map {
@@ -8655,12 +8654,12 @@ textarea {
 .td-dashboard-map-col {
   display: flex;
   flex-direction: column;
-  min-height: 0;
+  min-height: 400px;
 }
 
 .td-map-section {
   flex: 1;
-  min-height: 0;
+  min-height: 300px;
 }
 
 .td-mini-map-wrap {
