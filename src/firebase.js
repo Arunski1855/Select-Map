@@ -1047,4 +1047,53 @@ export const execute3SSBImport = async (teams) => {
   return Object.keys(updates).length
 }
 
+// ── Renewal Outreach Log ──────────────────────────────────────────────────────
+// renewalOutreach/{sport}/{programId}/{entryId}
+export const addRenewalContact = async (sport, programId, entry) => {
+  const outreachRef = ref(database, `renewalOutreach/${sport}/${programId}`)
+  const newRef = push(outreachRef)
+  await set(newRef, { ...entry, id: newRef.key })
+  return newRef.key
+}
+
+export const subscribeToRenewalOutreach = (sport, programId, callback) => {
+  const outreachRef = ref(database, `renewalOutreach/${sport}/${programId}`)
+  return onValue(outreachRef, (snapshot) => {
+    const data = snapshot.val()
+    const entries = data
+      ? Object.values(data).sort((a, b) => b.timestamp - a.timestamp)
+      : []
+    callback(entries)
+  }, (error) => {
+    logger.error('Firebase renewal outreach error:', error)
+    callback([])
+  })
+}
+
+export const deleteRenewalContact = async (sport, programId, entryId) => {
+  const entryRef = ref(database, `renewalOutreach/${sport}/${programId}/${entryId}`)
+  await remove(entryRef)
+}
+
+// ── Renewal Reminder ──────────────────────────────────────────────────────────
+// renewalReminders/{sport}/{programId} → { date, setBy, setAt }
+export const setRenewalReminder = async (sport, programId, date, userEmail) => {
+  const reminderRef = ref(database, `renewalReminders/${sport}/${programId}`)
+  if (!date) {
+    await remove(reminderRef)
+  } else {
+    await set(reminderRef, { date, setBy: userEmail, setAt: Date.now() })
+  }
+}
+
+export const subscribeToRenewalReminder = (sport, programId, callback) => {
+  const reminderRef = ref(database, `renewalReminders/${sport}/${programId}`)
+  return onValue(reminderRef, (snapshot) => {
+    callback(snapshot.val() || null)
+  }, (error) => {
+    logger.error('Firebase renewal reminder error:', error)
+    callback(null)
+  })
+}
+
 export { database, auth, sanitizeEmailForKey }
